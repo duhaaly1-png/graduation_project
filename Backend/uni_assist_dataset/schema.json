@@ -1,0 +1,88 @@
+{
+  "students.csv": [
+    "student_id",
+    "student_name",
+    "department_id",
+    "department_name",
+    "year_level",
+    "gpa",
+    "completed_credits",
+    "email"
+  ],
+  "professors.csv": [
+    "professor_id",
+    "professor_name",
+    "department_id",
+    "department_name",
+    "email",
+    "max_weekly_hours",
+    "office_hours"
+  ],
+  "courses.csv": [
+    "course_id",
+    "course_name",
+    "department_id",
+    "year_level",
+    "credits",
+    "prerequisite_course_id",
+    "preferred_room_type",
+    "default_professor_id"
+  ],
+  "rooms.csv": [
+    "room_id",
+    "building",
+    "capacity",
+    "room_type",
+    "has_projector"
+  ],
+  "time_slots.csv": [
+    "slot_id",
+    "day",
+    "start_time",
+    "end_time"
+  ],
+  "enrollments.csv": [
+    "enrollment_id",
+    "student_id",
+    "course_id",
+    "semester",
+    "enrollment_status"
+  ],
+  "grades.csv": [
+    "grade_id",
+    "student_id",
+    "course_id",
+    "semester",
+    "numeric_grade",
+    "letter_grade",
+    "credits_earned"
+  ],
+  "student_activity.csv": [
+    "activity_id",
+    "student_id",
+    "study_hours_per_week",
+    "attendance_rate_pct",
+    "average_quiz_score_pct",
+    "assignments_submitted_pct",
+    "preferred_study_period"
+  ],
+  "class_sections.csv": [
+    "section_id",
+    "course_id",
+    "professor_id",
+    "room_id",
+    "slot_id",
+    "capacity",
+    "semester"
+  ],
+  "professor_availability.csv": [
+    "professor_id",
+    "slot_id",
+    "available"
+  ],
+  "student_time_preferences.csv": [
+    "student_id",
+    "slot_id",
+    "preference_score"
+  ]
+}

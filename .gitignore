@@ -1,0 +1,68 @@
+# Flutter and Dart generated files
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+**/doc/api/
+**/ios/Flutter/.last_build_id
+**/ios/Flutter/Generated.xcconfig
+**/ios/Flutter/flutter_export_environment.sh
+**/macos/Flutter/Generated.xcconfig
+**/macos/Flutter/flutter_export_environment.sh
+**/windows/flutter/ephemeral/
+**/linux/flutter/ephemeral/
+*.symbols
+*.map.json
+.widget_preview/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+dist/
+site/
+venv/
+.venv/
+Backend/.venv/
+
+# Environment files and credentials (keep documented templates)
+.env
+.env.*
+!.env.example
+
+# Local database files and their journals (may contain personal data)
+*.db
+*.db-*
+*.sqlite
+*.sqlite3
+*.sqlite-*
+
+# Node and temporary files
+node_modules/
+*.log
+*.tmp
+*.temp
+tmp/
+temp/
+
+# IDE and local machine configuration
+.idea/
+.vscode/
+.fleet/
+*.iml
+*.ipr
+*.iws
+android/local.properties
+*.swp
+*.class
+.DS_Store
+
+# Local pre-refactor snapshot
+UniMate_before_refactoring_20261124_174405/

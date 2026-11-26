@@ -1,0 +1,9 @@
+room_id,building,capacity,room_type,has_projector
+R01,B,30,Lecture,True
+R02,A,35,Lecture,True
+R03,A,25,Lab,False
+R04,A,35,Lab,False
+R05,C,35,Lecture,True
+R06,A,60,Lecture,True
+R07,B,50,Project,True
+R08,A,40,Lab,True

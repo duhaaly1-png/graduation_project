@@ -1,0 +1,13 @@
+professor_id,professor_name,department_id,department_name,email,max_weekly_hours,office_hours
+P001,Mariam Hassan,CS,Computer Science,prof001@example.edu,9,Sun 10:00-12:00
+P002,Omar Khaled,AI,Artificial Intelligence,prof002@example.edu,15,Mon 12:00-14:00
+P003,Salma Adel,IS,Information Systems,prof003@example.edu,12,Mon 12:00-14:00
+P004,Youssef Nabil,DS,Data Science,prof004@example.edu,9,Sun 10:00-12:00
+P005,Nour Ahmed,CS,Computer Science,prof005@example.edu,18,Sun 10:00-12:00
+P006,Karim Samir,AI,Artificial Intelligence,prof006@example.edu,9,Sun 10:00-12:00
+P007,Hana Mostafa,IS,Information Systems,prof007@example.edu,12,Mon 12:00-14:00
+P008,Amr Tarek,DS,Data Science,prof008@example.edu,9,Mon 12:00-14:00
+P009,Farah Mahmoud,CS,Computer Science,prof009@example.edu,18,Mon 12:00-14:00
+P010,Ziad Ashraf,AI,Artificial Intelligence,prof010@example.edu,18,Tue 10:00-12:00
+P011,Laila Emad,IS,Information Systems,prof011@example.edu,9,Mon 12:00-14:00
+P012,Hossam Fathy,DS,Data Science,prof012@example.edu,18,Tue 10:00-12:00
