@@ -125,12 +125,12 @@ def get_published_timetable(connection):
 
 
 def get_current_enrolled_courses(
-     
+
     connection,
     student_id,
     academic_year,
     semester
-    
+
 ):
     """
     Retrieve UniMate's actual enrolled courses.
@@ -300,7 +300,7 @@ def compare_course_assignments(
             or duplicate_courses
         )
 
-        
+
     }
 
 

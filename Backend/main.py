@@ -957,7 +957,7 @@ def get_prerequisite_tree(
             detail="Unable to retrieve prerequisite tree"
         )
 
-    
+
 # ==========================================
 # GRADUATION PROGRESS (JWT PROTECTED)
 # ==========================================
@@ -1139,7 +1139,7 @@ def get_graduation_progress(
             detail="Unable to retrieve graduation progress",
         )
 
-    
+
 @app.get("/students/{student_id}/enrolled-courses")
 def get_enrolled_courses(
     student_id: str,

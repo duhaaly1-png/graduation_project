@@ -173,7 +173,7 @@ def attach_available_sections(
     timetable_id,
     courses
 ):
-    
+
     """
     Attach validated scheduling alternatives to
     prepared academic or recommended courses.

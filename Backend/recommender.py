@@ -58,7 +58,7 @@ class SISCourseRecommender:
         if program is None:
             raise ValueError("Student curriculum is not mapped")
 
-      
+
         # 2. Retrieve current enrollments
         # Normalize verified legacy codes to official course codes
         enrolled_rows = connection.execute(
@@ -84,7 +84,7 @@ class SISCourseRecommender:
 
 
         # 3. Retrieve verified completed-course results
-        
+
         # 3. Retrieve verified completed-course results
         # Normalize verified legacy codes to official course codes
         grade_rows = connection.execute(

@@ -101,7 +101,7 @@ def main():
                         department=DEPARTMENTS.get(str(r["department_id"]), "Unmapped Program"),
                         credit_hours=r["credits"], academic_year=r["year_level"], official_course_code=None)
                    for r in courses]
-  
+
 
     enrollment_rows = [
         dict(
@@ -126,7 +126,7 @@ def main():
             grade_points=r["grade_points"]
         )
         for key, r in grade_keys.items()
-    ] 
+    ]
 
     # Atomic staging-only transaction: any failure rolls everything back.
     with engine.begin() as conn:

@@ -67,7 +67,7 @@ def run_case(student_id, program, year):
             params = {'id': student_id, 'program': program}
             curriculum = set(conn.execute(text('SELECT course_code FROM anu_program_courses WHERE program_name = :program'), params).scalars())
             enrolled = set(conn.execute(text("SELECT course_id FROM enrollments WHERE student_id = :id AND status = 'Enrolled'"), params).scalars())
-            
+
             mapped = set(conn.execute(text("""
                 SELECT m.official_course_code
                 FROM enrollments e
@@ -85,7 +85,7 @@ def run_case(student_id, program, year):
                     'Unexpected legacy mappings: ' + str(mapped)
                 )
 
-            
+
             passed = set(conn.execute(text("""
                 SELECT COALESCE(
                     m.official_course_code,
