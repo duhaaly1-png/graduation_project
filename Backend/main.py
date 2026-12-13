@@ -12,10 +12,10 @@ from argon2.exceptions import (
 
 from auth import create_access_token, get_current_user
 from database import engine, test_connection
-
+from attendance_routes import router as attendance_router
 
 app = FastAPI(title="UniMate API")
-
+app.include_router(attendance_router)
 
 # ==========================================
 # HOME
