@@ -2,9 +2,17 @@
 import 'package:flutter/material.dart';
 import '../../core/widgets/metric_card.dart';
 import '../auth/login_view.dart';
+import 'attendance_view.dart';
 
 class InstructorDashboard extends StatelessWidget {
-  const InstructorDashboard({super.key});
+  final String instructorId;
+  final String accessToken;
+
+  const InstructorDashboard({
+    super.key,
+    required this.instructorId,
+    required this.accessToken,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -132,7 +140,22 @@ class InstructorDashboard extends StatelessWidget {
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
                       _buildActionItem(Icons.upload_file, "Upload Grades", primaryColor),
-                      _buildActionItem(Icons.fact_check, "Attendance", primaryColor),
+                      _buildActionItem(
+  Icons.fact_check,
+  "Attendance",
+  primaryColor,
+  onTap: () {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AttendanceView(
+          instructorId: instructorId,
+          accessToken: accessToken,
+        ),
+      ),
+    );
+  },
+),
                       _buildActionItem(Icons.campaign, "Announce", primaryColor),
                     ],
                   ),
@@ -156,8 +179,17 @@ class InstructorDashboard extends StatelessWidget {
     );
   }
 
-  static Widget _buildActionItem(IconData icon, String label, Color color) {
-    return Column(
+  
+static Widget _buildActionItem(
+  IconData icon,
+  String label,
+  Color color, {
+  VoidCallback? onTap,
+}) {
+  return InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(16),
+    child: Column(
       children: [
         Container(
           padding: const EdgeInsets.all(16),
@@ -170,11 +202,16 @@ class InstructorDashboard extends StatelessWidget {
         const SizedBox(height: 8),
         Text(
           label,
-          style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w600,
+          ),
         ),
       ],
-    );
-  }
+    ),
+  );
+}
+
 
   static Widget _buildCourseCard(String code, String name, String students, String schedule) {
     return Container(

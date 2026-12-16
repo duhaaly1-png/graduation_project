@@ -362,4 +362,133 @@ class ApiService {
 
     throw Exception('Failed to load recommendations: ${response.statusCode}');
   }
+    // ==========================================
+  // ATTENDANCE APIs (INSTRUCTOR)
+  // ==========================================
+
+  // 1. GET INSTRUCTOR COURSES
+  static Future<List<Map<String, dynamic>>> getInstructorCourses({
+    required String accessToken,
+  }) async {
+    final url = Uri.parse('$baseUrl/attendance/instructors/me/courses');
+
+    final response = await http.get(
+      url,
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Accept': 'application/json',
+      },
+    ).timeout(const Duration(seconds: 15));
+
+    if (response.statusCode == 200) {
+      final data = jsonDecode(response.body) as List<dynamic>;
+      return data
+          .map((item) => Map<String, dynamic>.from(item as Map))
+          .toList();
+    }
+
+    throw Exception(
+      'Failed to load instructor courses: ${response.statusCode} ${response.body}',
+    );
+  }
+
+  // 2. GET STUDENTS IN A SECTION
+  static Future<Map<String, dynamic>> getSectionStudents({
+    required String accessToken,
+    required String sectionId,
+    required int courseSiteId,
+  }) async {
+    final url = Uri.parse(
+      '$baseUrl/attendance/instructors/me/sections/$sectionId/students',
+    ).replace(
+      queryParameters: {'course_site_id': courseSiteId.toString()},
+    );
+
+    final response = await http.get(
+      url,
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Accept': 'application/json',
+      },
+    ).timeout(const Duration(seconds: 15));
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+
+    throw Exception(
+      'Failed to load section students: ${response.statusCode} ${response.body}',
+    );
+  }
+
+  // 3. MARK ATTENDANCE
+  static Future<Map<String, dynamic>> markAttendance({
+    required String accessToken,
+    required int courseSiteId,
+    required String sectionId,
+    required String sessionDate,
+    required List<Map<String, String>> attendance,
+  }) async {
+    final url = Uri.parse(
+      '$baseUrl/attendance/instructors/me/attendance',
+    );
+
+    final response = await http.post(
+      url,
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode({
+        'course_site_id': courseSiteId,
+        'section_id': sectionId,
+        'session_date': sessionDate,
+        'attendance': attendance,
+      }),
+    ).timeout(const Duration(seconds: 15));
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+
+    throw Exception(
+      'Failed to save attendance: ${response.statusCode} ${response.body}',
+    );
+  }
+
+  // 4. GET SECTION ATTENDANCE
+  static Future<Map<String, dynamic>> getSectionAttendance({
+    required String accessToken,
+    required String sectionId,
+    required int courseSiteId,
+    required String sessionDate,
+  }) async {
+    final url = Uri.parse(
+      '$baseUrl/attendance/instructors/me/sections/$sectionId/attendance',
+    ).replace(
+      queryParameters: {
+        'course_site_id': courseSiteId.toString(),
+        'session_date': sessionDate,
+      },
+    );
+
+    final response = await http.get(
+      url,
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Accept': 'application/json',
+      },
+    ).timeout(const Duration(seconds: 15));
+
+    if (response.statusCode == 200) {
+      return jsonDecode(response.body) as Map<String, dynamic>;
+    }
+
+    throw Exception(
+      'Failed to load attendance: ${response.statusCode} ${response.body}',
+    );
+  }
 }
+
+
