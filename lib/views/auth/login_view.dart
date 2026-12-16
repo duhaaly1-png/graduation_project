@@ -69,7 +69,10 @@ class _LoginViewState extends State<LoginView> {
           accessToken: accessToken,
         );
       } else if (authenticatedRole == 'instructor') {
-        dashboard = const InstructorDashboard();
+        dashboard = InstructorDashboard(
+  instructorId: authenticatedId,
+  accessToken: accessToken,
+);
       } else if (authenticatedRole == 'admin') {
         dashboard = const AdminDashboard();
       } else {

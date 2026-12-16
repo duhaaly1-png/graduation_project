@@ -1,5 +1,6 @@
 from recommender import SISCourseRecommender
 from fastapi import FastAPI, HTTPException, Depends
+from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from pydantic import BaseModel
@@ -12,10 +13,19 @@ from argon2.exceptions import (
 
 from auth import create_access_token, get_current_user
 from database import engine, test_connection
-
+from attendance_routes import router as attendance_router
 
 app = FastAPI(title="UniMate API")
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^http://(localhost|127\.0\.0\.1):\d+$",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+app.include_router(attendance_router)
 
 # ==========================================
 # HOME
