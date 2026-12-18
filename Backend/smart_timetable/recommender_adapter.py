@@ -8,7 +8,7 @@ All database operations are read-only when executed
 through the repository's read_only_connection.
 """
 
-from recommender import SISCourseRecommender
+from recommendations.recommender import SISCourseRecommender
 
 from .repository import (
     read_only_connection,

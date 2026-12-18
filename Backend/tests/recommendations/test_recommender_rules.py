@@ -1,7 +1,7 @@
 
 import unittest
 from unittest.mock import MagicMock
-from recommender import SISCourseRecommender
+from recommendations.recommender import SISCourseRecommender
 
 
 def make_course(

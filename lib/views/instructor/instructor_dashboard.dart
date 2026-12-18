@@ -2,15 +2,31 @@
 import 'package:flutter/material.dart';
 import '../../core/widgets/metric_card.dart';
 import '../auth/login_view.dart';
+import 'instructor_announcements.dart';
+import 'instructor_lectures.dart';
 
-class InstructorDashboard extends StatelessWidget {
-  const InstructorDashboard({super.key});
+class InstructorDashboard extends StatefulWidget {
+  final String instructorId;
+  final String accessToken;
+  const InstructorDashboard({super.key, required this.instructorId, required this.accessToken});
+  @override
+  State<InstructorDashboard> createState() => _InstructorDashboardState();
+}
+
+class _InstructorDashboardState extends State<InstructorDashboard> {
+  late Future<List<AnnouncementRow>> _assignments = InstructorAnnouncementApi(widget.accessToken).assignments();
 
   @override
   Widget build(BuildContext context) {
     const primaryColor = Color(0xFF1E6091);
 
-    return Scaffold(
+    return FutureBuilder<List<AnnouncementRow>>(
+      future: _assignments,
+      builder: (context, snapshot) {
+        final assignments = snapshot.data ?? [];
+        final courses = uniqueCourses(assignments);
+        final sections = assignments.map((r) => '${r["timetable_id"]}/${r["section_id"]}').toSet().length;
+        return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       body: SingleChildScrollView(
         child: Column(
@@ -51,7 +67,7 @@ class InstructorDashboard extends StatelessWidget {
                                 ),
                               ),
                               Text(
-                                "Computer Science Department",
+                                "Instructor workspace",
                                 style: TextStyle(color: Colors.white70, fontSize: 12),
                               ),
                             ],
@@ -62,17 +78,17 @@ class InstructorDashboard extends StatelessWidget {
                         icon: const Icon(Icons.logout, color: Colors.white),
                         tooltip: "Logout",
                         onPressed: () {
-                          Navigator.pushReplacement(
-                            context,
+                          Navigator.of(context).pushAndRemoveUntil(
                             MaterialPageRoute(builder: (context) => const LoginView()),
+                            (_) => false,
                           );
                         },
                       ),
                     ],
                   ),
                   const SizedBox(height: 24),
-                  const Text(
-                    "Hello, Dr. Ahmed!",
+                  Text(
+                    "Welcome, ${widget.instructorId}!",
                     style: TextStyle(
                       color: Colors.white,
                       fontSize: 24,
@@ -95,13 +111,13 @@ class InstructorDashboard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   // Metrics
-                  const Row(
+                  Row(
                     children: [
                       Expanded(
                         child: MetricCard(
-                          title: "Assigned Classes",
-                          value: "3",
-                          subtitle: "Spring Semester",
+                          title: "Assigned Sections",
+                          value: snapshot.hasData ? "$sections" : "—",
+                          subtitle: "Published timetable",
                           icon: Icons.class_,
                           iconBgColor: Color(0xFFE8F1FF),
                           iconColor: Color(0xFF1E6091),
@@ -110,9 +126,9 @@ class InstructorDashboard extends StatelessWidget {
                       SizedBox(width: 16),
                       Expanded(
                         child: MetricCard(
-                          title: "Total Students",
-                          value: "145",
-                          subtitle: "Across all courses",
+                          title: "Assigned Courses",
+                          value: snapshot.hasData ? "${courses.length}" : "—",
+                          subtitle: "Course / timetable pairs",
                           icon: Icons.groups,
                           iconBgColor: Color(0xFFDCFCE7),
                           iconColor: Color(0xFF16A34A),
@@ -131,9 +147,22 @@ class InstructorDashboard extends StatelessWidget {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceAround,
                     children: [
-                      _buildActionItem(Icons.upload_file, "Upload Grades", primaryColor),
-                      _buildActionItem(Icons.fact_check, "Attendance", primaryColor),
-                      _buildActionItem(Icons.campaign, "Announce", primaryColor),
+                      _buildActionItem(Icons.upload_file, "Upload Grades (planned)", primaryColor),
+                      _buildActionItem(Icons.fact_check, "Attendance (planned)", primaryColor),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => InstructorAnnouncements(accessToken: widget.accessToken),
+                        )),
+                        child: _buildActionItem(Icons.campaign, "Announce", primaryColor),
+                      ),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(
+                          builder: (_) => InstructorLectures(accessToken: widget.accessToken, isArabic: false),
+                        )),
+                        child: _buildActionItem(Icons.picture_as_pdf, "Lectures", primaryColor),
+                      ),
                     ],
                   ),
 
@@ -144,15 +173,30 @@ class InstructorDashboard extends StatelessWidget {
                   ),
                   const SizedBox(height: 12),
 
-                  _buildCourseCard("CS401", "Machine Learning", "48 Students", "Mon / Wed - 10:00 AM"),
-                  _buildCourseCard("CS201", "Data Structures", "62 Students", "Tue / Thu - 01:00 PM"),
-                  _buildCourseCard("CS405", "Mobile Development", "35 Students", "Sun / Tue - 11:30 AM"),
+                  if (snapshot.connectionState != ConnectionState.done)
+                    const LinearProgressIndicator()
+                  else if (snapshot.hasError)
+                    Row(children: [
+                      const Expanded(child: Text('Unable to load teaching assignments.')),
+                      TextButton(onPressed: () => setState(() {
+                        _assignments = InstructorAnnouncementApi(widget.accessToken).assignments();
+                      }), child: const Text('Retry')),
+                    ])
+                  else if (courses.isEmpty)
+                    const Text('No authorized courses in the published timetable.')
+                  else
+                    for (final course in courses)
+                      _buildCourseCard(av(course['course_id']), av(course['course_name']),
+                        '${assignments.where((r) => courseKey(r) == courseKey(course)).map((r) => r["section_id"]).toSet().length} assigned sections',
+                        av(course['semester'])),
                 ],
               ),
             ),
           ],
         ),
       ),
+        );
+      },
     );
   }
 

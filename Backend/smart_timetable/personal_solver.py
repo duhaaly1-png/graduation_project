@@ -971,3 +971,739 @@ def validate_section_capacity(
             raise SolverInputError(
                 f"Classroom capacity exceeded: {session_id}"
             )
+            # ============================================================
+# MULTI-CRITERIA PREFERENCE OPTIMIZATION
+# Adapted from the original personal timetable solver.
+# ============================================================
+
+_PERIOD_WEIGHTS = {
+    "Morning": {
+        1: 36, 2: 28, 3: -18, 4: -42,
+    },
+    "Afternoon": {
+        1: -18, 2: 28, 3: 36, 4: -22,
+    },
+    "Evening": {
+        1: -42, 2: -18, 3: 28, 4: 38,
+    },
+    "Any": {
+        1: 0, 2: 0, 3: 0, 4: 0,
+    },
+}
+
+
+_DENSITY_WEIGHTS = {
+    "compact": {
+        "active_days": -130,
+        "gaps": -45,
+        "overload": -25,
+    },
+    "balanced": {
+        "active_days": -20,
+        "gaps": -70,
+        "overload": -100,
+    },
+    "spread": {
+        "active_days": 110,
+        "gaps": -25,
+        "overload": -160,
+    },
+}
+
+
+def add_preference_objective(
+    solver_input: PersonalSolverInput,
+    context: dict[str, Any],
+) -> dict[str, Any]:
+    """
+    Add the original multi-criteria preference objective
+    to the validated hard constraint model.
+    """
+
+    model = context["model"]
+
+    x = context["x"]
+
+    occ = context["occ"]
+
+    preferences = solver_input.preferences
+
+    active_day = {}
+
+    gap_vars = []
+
+    overload_vars = []
+
+    objective_terms = []
+
+    section_coefficients = {}
+
+    # --------------------------------------------------------
+    # 1. Daily activity, gap and overload variables
+    # --------------------------------------------------------
+
+    for day_index in range(len(DAY_ORDER)):
+
+        periods = [
+            occ[(day_index, period_index)]
+            for period_index in range(4)
+        ]
+
+        day_sum = sum(periods)
+
+        active = model.NewBoolVar(
+            f"active_day_{day_index}"
+        )
+
+        for occupancy in periods:
+
+            model.Add(occupancy <= active)
+
+        model.Add(active <= day_sum)
+
+        active_day[day_index] = active
+
+        # P1 and P3 occupied, P2 empty.
+
+        gap_1 = model.NewBoolVar(
+            f"gap_1_{day_index}"
+        )
+
+        model.AddMinEquality(
+            gap_1,
+            [
+                periods[0],
+                periods[2],
+                1 - periods[1],
+            ],
+        )
+
+        # P2 and P4 occupied, P3 empty.
+
+        gap_2 = model.NewBoolVar(
+            f"gap_2_{day_index}"
+        )
+
+        model.AddMinEquality(
+            gap_2,
+            [
+                periods[1],
+                periods[3],
+                1 - periods[2],
+            ],
+        )
+
+        # P1 and P4 occupied, P2 and P3 empty.
+
+        gap_3 = model.NewBoolVar(
+            f"gap_3_{day_index}"
+        )
+
+        model.AddMinEquality(
+            gap_3,
+            [
+                periods[0],
+                periods[3],
+                1 - periods[1],
+                1 - periods[2],
+            ],
+        )
+
+        gap_vars.extend([
+            gap_1,
+            gap_2,
+            gap_3,
+        ])
+
+        # Four occupied periods indicate an overloaded day.
+
+        overload = model.NewBoolVar(
+            f"overload_{day_index}"
+        )
+
+        model.AddMinEquality(
+            overload,
+            periods,
+        )
+
+        overload_vars.append(overload)
+
+    # --------------------------------------------------------
+    # 2. Section preference coefficients
+    # --------------------------------------------------------
+
+    period_weights = _PERIOD_WEIGHTS[
+        preferences.preferred_period
+    ]
+
+    for section_id in context["eligible_section_ids"]:
+
+        metadata = solver_input.sec_meta[
+            section_id
+        ]
+
+        sessions = solver_input.sec_rows_by_id[
+            section_id
+        ]
+
+        course_id = metadata["course_id"]
+
+        # Only recommended courses have recommendation scores.
+
+        if solver_input.mode == "recommended_courses":
+
+            recommendation_score = (
+                solver_input.course_scores[course_id]
+            )
+
+        else:
+
+            recommendation_score = 0
+
+        fill_penalty = round(
+            (
+                metadata["enrolled_count"]
+                / metadata["max_capacity"]
+            ) * 10
+        )
+
+        home_bonus = (
+            8
+            if metadata["group_number"]
+            == solver_input.home_group
+            else 0
+        )
+
+        period_bonus = sum(
+            period_weights[session["period"]]
+            for session in sessions
+        )
+
+        coefficient = (
+            recommendation_score * 10
+            + period_bonus
+            + home_bonus
+            - fill_penalty
+        )
+
+        section_coefficients[section_id] = coefficient
+
+        objective_terms.append(
+            coefficient * x[section_id]
+        )
+
+    # --------------------------------------------------------
+    # 3. Recommended credit target deviation
+    # --------------------------------------------------------
+
+    if context["cred_diff"] is not None:
+
+        objective_terms.append(
+            -28 * context["cred_diff"]
+        )
+
+    # --------------------------------------------------------
+    # 4. Preferred days off
+    # --------------------------------------------------------
+
+    preferred_days_off = set(
+        preferences.preferred_days_off
+    )
+
+    for day_index, day_name in enumerate(DAY_ORDER):
+
+        if day_name in preferred_days_off:
+
+            objective_terms.append(
+                -240 * active_day[day_index]
+            )
+
+    # --------------------------------------------------------
+    # 5. Schedule density preferences
+    # --------------------------------------------------------
+
+    density_weights = _DENSITY_WEIGHTS[
+        preferences.density
+    ]
+
+    objective_terms.append(
+        density_weights["active_days"]
+        * sum(active_day.values())
+    )
+
+    objective_terms.append(
+        density_weights["gaps"]
+        * sum(gap_vars)
+    )
+
+    objective_terms.append(
+        density_weights["overload"]
+        * sum(overload_vars)
+    )
+
+    # --------------------------------------------------------
+    # 6. Maximize the original weighted objective
+    # --------------------------------------------------------
+
+    objective_expr = sum(objective_terms)
+
+    model.Maximize(objective_expr)
+
+    context.update({
+        "active_day": active_day,
+        "gap_vars": gap_vars,
+        "overload_vars": overload_vars,
+        "section_coefficients": section_coefficients,
+        "objective_expr": objective_expr,
+    })
+
+    return context
+
+
+# ============================================================
+# GENERATE MULTIPLE DISTINCT TIMETABLE OPTIONS
+# ============================================================
+
+
+def solve_personal_options(
+    solver_input: PersonalSolverInput,
+    max_options: int = MAX_OPTIONS,
+    time_limit_s: float = DEFAULT_TIME_LIMIT_SECONDS,
+) -> dict[str, Any]:
+    """
+    Generate up to three distinct timetable options.
+
+    Hard constraints are never automatically relaxed.
+    """
+
+    from copy import deepcopy
+    from math import isfinite
+    from time import perf_counter
+
+    if (
+        type(max_options) is not int
+        or not 1 <= max_options <= MAX_OPTIONS
+    ):
+
+        raise SolverInputError(
+            "Maximum options must be between 1 and 3."
+        )
+
+    if (
+        type(time_limit_s) not in (int, float)
+        or not isfinite(time_limit_s)
+        or time_limit_s <= 0
+    ):
+
+        raise SolverInputError(
+            "Solver time limit must be positive and finite."
+        )
+
+    started_at = perf_counter()
+
+    context = build_hard_constraint_model(
+        solver_input
+    )
+
+    filtering = context["filtering"]
+
+    diagnostics = {
+        "requested_options": max_options,
+        "generated_options": 0,
+        "attempt_count": 0,
+        "attempt_statuses": [],
+        "attempt_wall_times_ms": [],
+        "time_limit_per_attempt_seconds": time_limit_s,
+        "wall_time_ms": 0,
+        "relaxed_constraints": [],
+        "blocking_reasons": list(
+            filtering["blocking_reasons"]
+        ),
+        "eligible_section_count": (
+            filtering["eligible_section_count"]
+        ),
+        "schedulable_course_count": (
+            filtering["schedulable_course_count"]
+        ),
+        "effective_target_credits": (
+            context["effective_target_credits"]
+        ),
+        "termination_reason": None,
+    }
+
+    if not filtering["ready_for_optimization"]:
+
+        diagnostics["termination_reason"] = (
+            "CANDIDATE_POOL_BLOCKED"
+        )
+
+        diagnostics["wall_time_ms"] = round(
+            (perf_counter() - started_at) * 1000
+        )
+
+        return {
+            "solver_status": "INFEASIBLE",
+            "options": [],
+            "diagnostics": diagnostics,
+        }
+
+    context = add_preference_objective(
+        solver_input,
+        context,
+    )
+
+    model = context["model"]
+
+    x = context["x"]
+
+    eligible_sids = context["eligible_section_ids"]
+
+    validation_error = model.Validate()
+
+    if validation_error:
+
+        raise SolverInputError(
+            f"Invalid CP-SAT model: {validation_error}"
+        )
+
+    options = []
+
+    first_status = None
+
+    # --------------------------------------------------------
+    # Solve repeatedly using the original no-good cuts.
+    # --------------------------------------------------------
+
+    for option_index in range(max_options):
+
+        solver = cp_model.CpSolver()
+
+        solver.parameters.num_search_workers = 1
+
+        solver.parameters.max_time_in_seconds = float(
+            time_limit_s
+        )
+
+        solver.parameters.random_seed = (
+            42 + option_index
+        )
+
+        status = solver.Solve(model)
+
+        status_name = solver.StatusName(status)
+
+        diagnostics["attempt_count"] += 1
+
+        diagnostics["attempt_statuses"].append(
+            status_name
+        )
+
+        diagnostics["attempt_wall_times_ms"].append(
+            round(solver.WallTime() * 1000)
+        )
+
+        if first_status is None:
+
+            first_status = status_name
+
+        if status == cp_model.MODEL_INVALID:
+
+            raise SolverInputError(
+                "CP-SAT rejected the optimization model."
+            )
+
+        if status == cp_model.INFEASIBLE:
+
+            diagnostics["termination_reason"] = (
+                "NO_FEASIBLE_TIMETABLE"
+                if not options
+                else "NO_MORE_DISTINCT_OPTIONS"
+            )
+
+            break
+
+        if status == cp_model.UNKNOWN:
+
+            diagnostics["termination_reason"] = (
+                "SEARCH_LIMIT_REACHED"
+            )
+
+            break
+
+        if status not in (
+            cp_model.OPTIMAL,
+            cp_model.FEASIBLE,
+        ):
+
+            raise SolverInputError(
+                f"Unexpected solver status: {status_name}"
+            )
+
+        chosen = sorted(
+            section_id
+            for section_id in eligible_sids
+            if solver.Value(x[section_id]) == 1
+        )
+
+        if not chosen:
+
+            raise SolverInputError(
+                "Solver returned an empty timetable."
+            )
+
+        selected_course_ids = sorted({
+            solver_input.sec_meta[section_id]["course_id"]
+            for section_id in chosen
+        })
+
+        sessions = []
+
+        for section_id in chosen:
+
+            sessions.extend(
+                deepcopy(
+                    solver_input.sec_rows_by_id[section_id]
+                )
+            )
+
+        sessions.sort(
+            key=lambda session: (
+                DAY_TO_IDX[session["day_of_week"]],
+                session["period"],
+                session["course_id"],
+                session["session_type"],
+            )
+        )
+
+        total_credits = solver.Value(
+            context["total_cred_expr"]
+        )
+
+        credit_deviation = (
+            solver.Value(context["cred_diff"])
+            if context["cred_diff"] is not None
+            else None
+        )
+
+        option = {
+            "option_id": f"OPTION-{option_index + 1}",
+            "rank": option_index + 1,
+            "solver_status": status_name,
+            "is_optimal": status == cp_model.OPTIMAL,
+            "objective_score": solver.ObjectiveValue(),
+            "best_objective_bound": (
+                solver.BestObjectiveBound()
+            ),
+            "selected_section_ids": chosen,
+            "selected_course_ids": selected_course_ids,
+            "total_credits": total_credits,
+            "credit_deviation": credit_deviation,
+            "active_days": sum(
+                solver.Value(variable)
+                for variable
+                in context["active_day"].values()
+            ),
+            "gap_pattern_count": sum(
+                solver.Value(variable)
+                for variable in context["gap_vars"]
+            ),
+            "overloaded_days": sum(
+                solver.Value(variable)
+                for variable
+                in context["overload_vars"]
+            ),
+            "sessions": sessions,
+        }
+
+        options.append(option)
+
+        # Avoid another solve if the requested count is reached.
+
+        if len(options) == max_options:
+
+            diagnostics["termination_reason"] = (
+                "REQUESTED_OPTIONS_REACHED"
+            )
+
+            break
+
+        # Original symmetric Hamming-distance constraint:
+        # The next option must differ in at least two
+        # section-selection decisions.
+
+        chosen_set = set(chosen)
+
+        model.Add(
+            sum(
+                1 - x[section_id]
+                for section_id in chosen
+            )
+            + sum(
+                x[section_id]
+                for section_id in eligible_sids
+                if section_id not in chosen_set
+            )
+            >= 2
+        )
+
+    # A time-limited feasible solution is not necessarily
+    # globally optimal. Order returned options by actual score.
+
+    options.sort(
+        key=lambda option: (
+            -option["objective_score"],
+            tuple(option["selected_section_ids"]),
+        )
+    )
+
+    for rank, option in enumerate(options, start=1):
+
+        option["rank"] = rank
+
+        option["option_id"] = f"OPTION-{rank}"
+
+    diagnostics["generated_options"] = len(options)
+
+    diagnostics["wall_time_ms"] = round(
+        (perf_counter() - started_at) * 1000
+    )
+
+    return {
+        "solver_status": first_status or "UNKNOWN",
+        "options": options,
+        "diagnostics": diagnostics,
+    }
+
+
+# ============================================================
+# PERSONAL OPTIMIZATION ORCHESTRATION
+# ============================================================
+
+
+def optimize_personal_schedule(
+    student_id: str,
+    mode: OptimizationMode = "current_courses",
+    preferences: PreferenceProfile | None = None,
+    max_options: int = MAX_OPTIONS,
+    time_limit_s: float = DEFAULT_TIME_LIMIT_SECONDS,
+) -> dict[str, Any]:
+    """
+    Build an actual PostgreSQL candidate pool and generate
+    personalized timetable options.
+
+    This function is strictly advisory and read-only.
+    """
+
+    from copy import deepcopy
+    from time import perf_counter
+
+    from .schemas import PersonalOptimizationRequest
+
+    from .repository import read_only_connection
+
+    from .recommender_adapter import (
+        build_current_course_candidates,
+        build_recommended_course_candidates,
+    )
+
+    started_at = perf_counter()
+
+    if (
+        not isinstance(student_id, str)
+        or not student_id.strip()
+    ):
+
+        raise SolverInputError(
+            "Student ID is required."
+        )
+
+    if preferences is None:
+
+        preferences = PreferenceProfile()
+
+    request = PersonalOptimizationRequest.model_validate({
+        "mode": mode,
+        "preferences": preferences.model_dump(),
+    })
+
+    # Load all candidates from one consistent
+    # read-only PostgreSQL transaction.
+
+    with read_only_connection() as connection:
+
+        if request.mode == "current_courses":
+
+            candidate_pool = (
+                build_current_course_candidates(
+                    connection,
+                    student_id,
+                )
+            )
+
+        else:
+
+            candidate_pool = (
+                build_recommended_course_candidates(
+                    connection,
+                    student_id,
+                )
+            )
+
+        solver_input = prepare_solver_input(
+            candidate_pool,
+            request.preferences,
+        )
+
+    # The database connection has been closed.
+    # Optimization now runs entirely in memory.
+
+        result = solve_personal_options(
+        solver_input,
+        max_options=max_options,
+        time_limit_s=time_limit_s,
+    )
+
+    # Independently validate and enrich every generated option.
+
+    from .metrics_validator import enrich_schedule_option
+
+    result["options"] = [
+        enrich_schedule_option(
+            solver_input,
+            option,
+        )
+        for option in result["options"]
+    ]
+
+    result["diagnostics"]["total_wall_time_ms"] = round(
+        (perf_counter() - started_at) * 1000
+    )
+    return {
+        "success": bool(result["options"]),
+        "student_id": solver_input.student_id,
+        "timetable_id": solver_input.timetable_id,
+        "mode": solver_input.mode,
+        "preferences": request.preferences.model_dump(),
+        "profile": deepcopy(candidate_pool["profile"]),
+        "timetable": deepcopy(candidate_pool["timetable"]),
+        "candidate_summary": deepcopy(
+            candidate_pool["summary"]
+        ),
+        "warnings": deepcopy(
+            candidate_pool.get("warnings", [])
+        ),
+        "discrepancies": deepcopy(
+            candidate_pool.get("discrepancies")
+        ),
+        "solver_status": result["solver_status"],
+        "options": result["options"],
+        "diagnostics": result["diagnostics"],
+        "advisory_only": True,
+        "notice": (
+            "Generated timetable options are advisory. "
+            "No academic enrollments or timetable "
+            "registrations have been changed. "
+            "Availability is based on the database snapshot "
+            "used during optimization."
+        ),
+    }

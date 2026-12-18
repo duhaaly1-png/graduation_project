@@ -14,7 +14,7 @@ from database import (
     get_connection,
 )
 from intelligent_features import SISIntelligentFeatures
-from recommender import SISCourseRecommender
+from recommendations.recommender import SISCourseRecommender
 from schemas import PreferenceProfile
 from timetable_solver.metrics_validator import (
     audit_timetable_invariants,

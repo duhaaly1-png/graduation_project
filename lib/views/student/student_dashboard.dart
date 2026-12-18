@@ -1,10 +1,21 @@
+import 'student_results.dart';
+import 'student_notification_center.dart';
+import 'student_academic_journey.dart';
+import 'ai_chatbot.dart';
+import 'academic_analytics.dart';
+import 'dashboard_timetable.dart';
+import 'smart_timetable.dart';
 import 'course_recommender.dart';
 
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../services/api_service.dart';
+import 'student_materials.dart';
+import 'student_announcements.dart';
 import '../auth/login_view.dart';
 import 'gpa_simulator.dart';
 import 'prerequisite_tree.dart';
@@ -27,6 +38,157 @@ class _StudentDashboardState extends State<StudentDashboard> {
   static const Color navy = Color(0xFF18191B);
   static const Color blue = Color(0xFF2563EB);
   static const Color background = Color(0xFFF7F7F5);
+
+  // Dashboard-only localization. Route keys and backend data stay unchanged.
+  bool _isArabic = false;
+  bool _languageChanged = false;
+  static const String _languageKey = 'unimate.student_dashboard.language';
+  static const Map<String, String> _arabicLabels = {
+    'My Results': 'نتائجي',
+    'View your academic grade records': 'عرض سجلات درجاتك الأكاديمية',
+    'Notifications': 'الإشعارات',
+    'Academic Journey Planner': 'مخطط المسار الأكاديمي',
+    'Announcements': 'الإعلانات',
+    'Course Materials': 'مواد المقررات',
+    'Dashboard': 'لوحة التحكم',
+    'GPA Simulator': 'محاكي المعدل التراكمي',
+    'Prerequisite Tree': 'شجرة المتطلبات السابقة',
+    'Smart Timetable': 'الجدول الدراسي الذكي',
+    'Course Recommender': 'توصية المقررات',
+    'Academic Analytics': 'التحليلات الأكاديمية',
+    'AI Chatbot': 'المساعد الذكي',
+    'STUDENT PORTAL': 'بوابة الطالب',
+    'ACADEMIC TOOLS': 'الأدوات الأكاديمية',
+    'SMART FEATURES': 'الخصائص الذكية',
+    'Log Out': 'تسجيل الخروج',
+    'Are you sure you want to log out of UniMate?':
+        'هل أنت متأكد من رغبتك في تسجيل الخروج من UniMate؟',
+    'Cancel': 'إلغاء',
+    'Student': 'طالب',
+    'Student Portal': 'بوابة الطالب',
+    'ESTIMATED GPA': 'المعدل التراكمي التقديري',
+    'ENROLLED COURSES': 'المقررات المسجلة',
+    'ENROLLED CREDITS': 'الساعات المسجلة',
+    'Unverified / 4.00': 'غير مؤكد / 4.00',
+    'Current enrollment': 'التسجيل الحالي',
+    'My Schedule': 'جدولي الدراسي',
+    'My Courses': 'مقرراتي',
+    'Retry loading courses': 'إعادة تحميل المقررات',
+    'No enrolled courses available': 'لا توجد مقررات مسجلة',
+    'Smart Features': 'الخصائص الذكية',
+    'Unnamed course': 'مقرر بدون اسم',
+    'Ready': 'متاح',
+    'Soon': 'قريبًا',
+    'Student Dashboard': 'لوحة تحكم الطالب',
+    'Your academic journey at a glance': 'نظرة عامة على مسيرتك الأكاديمية',
+    'Loading student...': 'جارٍ تحميل بيانات الطالب...',
+    'Keep up the great work! Your future looks bright.':
+        'واصل جهودك! مستقبلك مشرق.',
+    'Academic overview': 'نظرة أكاديمية عامة',
+    'Academic Summary': 'الملخص الأكاديمي',
+    'Retry': 'إعادة المحاولة',
+    'N/A': 'غير متاح',
+    'Unverified GPA Estimate / 4.00': 'المعدل التقديري غير المؤكد / 4.00',
+    'Not an official finalized GPA': 'ليس معدلًا تراكميًا رسميًا نهائيًا',
+    'Enrolled courses': 'المقررات المسجلة',
+    'Enrolled credits': 'الساعات المسجلة',
+    'Official GPA': 'المعدل التراكمي الرسمي',
+    'Not available': 'غير متاح',
+    'Academic Tools & Smart Features': 'الأدوات الأكاديمية والخصائص الذكية',
+    'Access your academic tools and upcoming team integrations.':
+        'استخدم أدواتك الأكاديمية والخصائص التي يجري دمجها.',
+    'Explore possible GPA scenarios': 'استكشف سيناريوهات المعدل التراكمي',
+    'Explore course dependencies': 'استكشف المتطلبات السابقة للمقررات',
+    'Plan and view your class schedule': 'خطط لجدولك الدراسي واعرضه',
+    'Explore personalized course recommendations':
+        'استكشف توصيات المقررات المخصصة',
+    'Academic assistant integration': 'المساعد الأكاديمي',
+    'Coming soon': 'قريبًا',
+    'No enrolled courses found.': 'لم يتم العثور على مقررات مسجلة.',
+    'Unknown year': 'سنة غير معروفة',
+    'Unknown': 'غير معروف',
+    'Academic History': 'السجل الأكاديمي',
+    'No academic records available.': 'لا توجد سجلات أكاديمية متاحة.',
+    'No recorded score': 'لا توجد درجة مسجلة',
+    'Graduation Progress': 'التقدم نحو التخرج',
+    'Graduation information is unavailable.': 'بيانات التخرج غير متاحة.',
+    'Curriculum Requirements': 'متطلبات الخطة الدراسية',
+    'Unknown program': 'برنامج غير معروف',
+    'Required core credits': 'الساعات الأساسية المطلوبة',
+    'Currently enrolled credits': 'الساعات المسجلة حاليًا',
+    'Verified completed credits': 'الساعات المجتازة المؤكدة',
+    'Graduation percentage': 'نسبة إتمام متطلبات التخرج',
+    'Pending verification': 'قيد التحقق',
+    'Unable to load graduation progress': 'تعذر تحميل التقدم نحو التخرج',
+    'Unable to load enrolled courses': 'تعذر تحميل المقررات المسجلة',
+    'Unable to load academic history': 'تعذر تحميل السجل الأكاديمي',
+    'Unable to load student information': 'تعذر تحميل بيانات الطالب',
+    'Unable to load academic summary': 'تعذر تحميل الملخص الأكاديمي',
+    'Enrolled': 'مسجل',
+    'Completed': 'مكتمل',
+    'Passed': 'مجتاز',
+    'Failed': 'راسب',
+    'Withdrawn': 'منسحب',
+    'In Progress': 'قيد الدراسة',
+    'Close': 'إغلاق',
+    'Integration is pending.': 'الدمج قيد التنفيذ.',
+    'A dedicated timetable area is ready for your team to connect the scheduling feature.':
+        'مساحة الجدول الدراسي جاهزة لربط خاصية الجدولة.',
+    'A dedicated academic assistant area is ready for your team to connect the chatbot.':
+        'مساحة المساعد الأكاديمي جاهزة لربط المحادثة الذكية.',
+  };
+
+  TextDirection get _dashboardDirection =>
+      _isArabic ? TextDirection.rtl : TextDirection.ltr;
+
+  String _tr(String text) => _isArabic ? (_arabicLabels[text] ?? text) : text;
+  String _b(String english, String arabic) => _isArabic ? arabic : english;
+
+  Future<void> _restoreDashboardLanguage() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (!mounted || _languageChanged) return;
+      setState(() => _isArabic = prefs.getString(_languageKey) == 'ar');
+    } catch (error) {
+      debugPrint('Unable to restore dashboard language: $error');
+    }
+  }
+
+  Future<void> _setDashboardLanguage(bool arabic) async {
+    if (_isArabic == arabic) return;
+    setState(() {
+      _languageChanged = true;
+      _isArabic = arabic;
+    });
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_languageKey, arabic ? 'ar' : 'en');
+    } catch (error) {
+      debugPrint('Unable to save dashboard language: $error');
+    }
+  }
+
+  Widget _buildLanguageSwitch() {
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: SegmentedButton<bool>(
+        segments: const [
+          ButtonSegment<bool>(value: false, label: Text('English')),
+          ButtonSegment<bool>(value: true, label: Text('العربية')),
+        ],
+        selected: {_isArabic},
+        showSelectedIcon: false,
+        onSelectionChanged: (selection) =>
+            _setDashboardLanguage(selection.first),
+        style: SegmentedButton.styleFrom(
+          foregroundColor: navy,
+          backgroundColor: Colors.white,
+          selectedForegroundColor: Colors.white,
+          selectedBackgroundColor: blue,
+        ),
+      ),
+    );
+  }
 
   String studentName = '';
   bool isLoading = true;
@@ -55,6 +217,13 @@ class _StudentDashboardState extends State<StudentDashboard> {
   @override
   void initState() {
     super.initState();
+    _refreshNotificationBell();
+    _notificationTimer = Timer.periodic(const Duration(seconds: 60), (_) {
+      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+        _refreshNotificationBell();
+      }
+    });
+    _restoreDashboardLanguage();
     loadStudent();
     loadAcademicSummary();
     loadEnrolledCourses();
@@ -248,11 +417,196 @@ class _StudentDashboardState extends State<StudentDashboard> {
     );
   }
 
+  Timer? _notificationTimer;
+  int? _notificationUnread;
+  bool _notificationRefreshing = false;
+  bool _notificationCenterOpen = false;
+  int _notificationRevision = 0;
+
+  @override
+  void dispose() {
+    _notificationTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _refreshNotificationBell() async {
+    if (!mounted || _notificationRefreshing || _notificationCenterOpen) return;
+    _notificationRefreshing = true;
+    final revision = _notificationRevision;
+    try {
+      final data = await StudentNotificationApi.request(
+        studentId: widget.studentId,
+        accessToken: widget.accessToken,
+        suffix: '/refresh',
+        method: 'POST',
+      );
+      if (mounted && revision == _notificationRevision) {
+        setState(
+          () => _notificationUnread = (data['unread_count'] as num).toInt(),
+        );
+      }
+    } catch (_) {
+      if (mounted && revision == _notificationRevision) {
+        setState(() => _notificationUnread = null);
+      }
+    } finally {
+      _notificationRefreshing = false;
+    }
+  }
+
+  Future<void> _openNotificationCenter() async {
+    if (_notificationCenterOpen || !mounted) return;
+    _notificationCenterOpen = true;
+    _notificationRevision++;
+    String? target;
+    try {
+      target = await Navigator.of(context).push<String>(
+        MaterialPageRoute(
+          builder: (_) => StudentNotificationCenter(
+            studentId: widget.studentId,
+            accessToken: widget.accessToken,
+            isArabic: _isArabic,
+            onUnreadChanged: (count) {
+              if (mounted) setState(() => _notificationUnread = count);
+            },
+          ),
+        ),
+      );
+    } finally {
+      _notificationCenterOpen = false;
+    }
+    if (!mounted) return;
+    _refreshNotificationBell();
+    if (target == 'results') selectPage('My Results');
+    if (target == 'academic_analytics') selectPage('Academic Analytics');
+    if (target == 'smart_timetable') selectPage('Smart Timetable');
+    if (target == 'course_recommender') selectPage('Course Recommender');
+    if (target == 'graduation_progress') {
+      selectPage('Dashboard');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final section = _graduationNotificationKey.currentContext;
+        if (mounted && section != null) {
+          Scrollable.ensureVisible(
+            section,
+            duration: const Duration(milliseconds: 350),
+            alignment: 0.05,
+          );
+        }
+      });
+    }
+  }
+
+  Widget _buildNotificationBell() {
+    final unread = _notificationUnread;
+    return Tooltip(
+      message: unread == null
+          ? _b(
+              'Notifications · count unavailable',
+              'الإشعارات · العدد غير متاح',
+            )
+          : _b(
+              'Notifications · $unread unread',
+              'الإشعارات · $unread غير مقروء',
+            ),
+      child: OutlinedButton(
+        onPressed: _openNotificationCenter,
+        style: OutlinedButton.styleFrom(
+          backgroundColor: Colors.white,
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 14),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.notifications_none_rounded, color: navy, size: 24),
+            if (unread != null && unread > 0) ...[
+              const SizedBox(width: 5),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: blue,
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Text(
+                  unread > 99 ? '99+' : '$unread',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+            if (unread == null)
+              const Text(' · —', style: TextStyle(color: Colors.grey)),
+          ],
+        ),
+      ),
+    );
+  }
+
   void selectPage(String page) {
+    if (page == 'Course Materials') {
+      Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (_) => StudentMaterials(accessToken: widget.accessToken, isArabic: _isArabic),
+      ));
+      return;
+    }
+    if (page == 'Announcements') {
+      Navigator.of(context).push<void>(MaterialPageRoute<void>(
+        builder: (_) => StudentAnnouncements(
+          studentId: widget.studentId, accessToken: widget.accessToken,
+          isArabic: _isArabic,
+        ),
+      ));
+      return;
+    }
+    if (page == 'Academic Journey Planner') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => StudentAcademicJourney(
+            studentId: widget.studentId,
+            accessToken: widget.accessToken,
+            isArabic: _isArabic,
+          ),
+        ),
+      );
+      return;
+    }
+    if (page == 'Notifications') {
+      _openNotificationCenter();
+      return;
+    }
+
+    if (page == 'My Results') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => StudentResults(
+            studentId: widget.studentId,
+            accessToken: widget.accessToken,
+            isArabic: _isArabic,
+          ),
+        ),
+      );
+      return;
+    }
+
     if (page == 'Dashboard') {
       setState(() => selectedPage = page);
       return;
     }
+
+    if (page == 'AI Chatbot') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AIChatbot(
+            studentId: widget.studentId,
+            accessToken: widget.accessToken,
+          ),
+        ),
+      );
+      return;
+    }
+
     if (page == 'GPA Simulator') {
       openGpaSimulator();
     } else if (page == 'Prerequisite Tree') {
@@ -281,7 +635,25 @@ class _StudentDashboardState extends State<StudentDashboard> {
           ),
         ),
       );
-    } else if (page == 'Smart Timetable' || page == 'AI Chatbot') {
+    } else if (page == 'Smart Timetable') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => SmartTimetable(
+            studentId: widget.studentId,
+            accessToken: widget.accessToken,
+          ),
+        ),
+      );
+    } else if (page == 'Academic Analytics') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AcademicAnalytics(
+            studentId: widget.studentId,
+            accessToken: widget.accessToken,
+          ),
+        ),
+      );
+    } else if (page == 'AI Chatbot') {
       _showIntegrationPlaceholder(page);
     }
   }
@@ -296,20 +668,20 @@ class _StudentDashboardState extends State<StudentDashboard> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-        title: Text(feature),
+        title: Text(_tr(feature)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            const Chip(label: Text('Coming soon')),
+            Chip(label: Text(_tr('Coming soon'))),
             const SizedBox(height: 12),
-            Text(descriptions[feature] ?? 'Integration is pending.'),
+            Text(_tr(descriptions[feature] ?? 'Integration is pending.')),
           ],
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Close'),
+            child: Text(_tr('Close')),
           ),
         ],
       ),
@@ -324,39 +696,42 @@ class _StudentDashboardState extends State<StudentDashboard> {
     final shouldLogout = await showDialog<bool>(
       context: context,
       builder: (dialogContext) {
-        return AlertDialog(
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(18),
-          ),
-          title: const Row(
-            children: [
-              Icon(Icons.logout_rounded, color: Color(0xFFE5484D)),
-              SizedBox(width: 12),
-              Text('Log Out'),
+        return Directionality(
+          textDirection: _dashboardDirection,
+          child: AlertDialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(18),
+            ),
+            title: Row(
+              children: [
+                const Icon(Icons.logout_rounded, color: Color(0xFFE5484D)),
+                const SizedBox(width: 12),
+                Text(_tr('Log Out')),
+              ],
+            ),
+            content: Text(_tr('Are you sure you want to log out of UniMate?')),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, false);
+                },
+                child: Text(_tr('Cancel')),
+              ),
+              ElevatedButton(
+                onPressed: () {
+                  Navigator.pop(dialogContext, true);
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFFE5484D),
+                  foregroundColor: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+                child: Text(_tr('Log Out')),
+              ),
             ],
           ),
-          content: const Text('Are you sure you want to log out of UniMate?'),
-          actions: [
-            TextButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, false);
-              },
-              child: const Text('Cancel'),
-            ),
-            ElevatedButton(
-              onPressed: () {
-                Navigator.pop(dialogContext, true);
-              },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFE5484D),
-                foregroundColor: Colors.white,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(10),
-                ),
-              ),
-              child: const Text('Log Out'),
-            ),
-          ],
         );
       },
     );
@@ -376,36 +751,39 @@ class _StudentDashboardState extends State<StudentDashboard> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: background,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final isDesktop = constraints.maxWidth >= 900;
+    return Directionality(
+      textDirection: _dashboardDirection,
+      child: Scaffold(
+        backgroundColor: background,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final isDesktop = constraints.maxWidth >= 900;
 
-          if (!isDesktop) {
-            return Scaffold(
-              backgroundColor: background,
-              appBar: AppBar(
-                title: const Text(
-                  'UniMate',
-                  style: TextStyle(fontWeight: FontWeight.bold),
+            if (!isDesktop) {
+              return Scaffold(
+                backgroundColor: background,
+                appBar: AppBar(
+                  title: const Text(
+                    'UniMate',
+                    style: TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  backgroundColor: Colors.white,
+                  foregroundColor: navy,
+                  elevation: 0,
                 ),
-                backgroundColor: Colors.white,
-                foregroundColor: navy,
-                elevation: 0,
-              ),
-              drawer: Drawer(child: _buildSidebar()),
-              body: _buildMainContent(),
-            );
-          }
+                drawer: Drawer(child: _buildSidebar()),
+                body: _buildMainContent(),
+              );
+            }
 
-          return Row(
-            children: [
-              SizedBox(width: 220, child: _buildSidebar()),
-              Expanded(child: _buildMainContent()),
-            ],
-          );
-        },
+            return Row(
+              children: [
+                SizedBox(width: _isArabic ? 250 : 220, child: _buildSidebar()),
+                Expanded(child: _buildMainContent()),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
@@ -443,10 +821,10 @@ class _StudentDashboardState extends State<StudentDashboard> {
                             ),
                           ),
                           const SizedBox(width: 12),
-                          const Column(
+                          Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text(
+                              const Text(
                                 'UniMate',
                                 style: TextStyle(
                                   color: Colors.white,
@@ -455,8 +833,8 @@ class _StudentDashboardState extends State<StudentDashboard> {
                                 ),
                               ),
                               Text(
-                                'STUDENT PORTAL',
-                                style: TextStyle(
+                                _tr('STUDENT PORTAL'),
+                                style: const TextStyle(
                                   color: Color(0xFF9AABC5),
                                   fontSize: 10,
                                   letterSpacing: 1.5,
@@ -469,11 +847,17 @@ class _StudentDashboardState extends State<StudentDashboard> {
                     ),
 
                     _sidebarItem(Icons.dashboard_rounded, 'Dashboard'),
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(28, 20, 16, 8),
+                    _sidebarItem(Icons.campaign_outlined, 'Announcements'),
+                    _sidebarItem(Icons.auto_stories_rounded, 'Course Materials'),
+                    _sidebarItem(
+                      Icons.notifications_none_rounded,
+                      'Notifications',
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(28, 20, 16, 8),
                       child: Text(
-                        'ACADEMIC TOOLS',
-                        style: TextStyle(
+                        _tr('ACADEMIC TOOLS'),
+                        style: const TextStyle(
                           color: Color(0xFF9AABC5),
                           fontSize: 10,
                           letterSpacing: 1.4,
@@ -481,16 +865,18 @@ class _StudentDashboardState extends State<StudentDashboard> {
                         ),
                       ),
                     ),
+                    _sidebarItem(Icons.assignment_outlined, 'My Results'),
                     _sidebarItem(Icons.calculate_rounded, 'GPA Simulator'),
+                    _sidebarItem(Icons.route, 'Academic Journey Planner'),
                     _sidebarItem(
                       Icons.account_tree_rounded,
                       'Prerequisite Tree',
                     ),
-                    const Padding(
-                      padding: EdgeInsets.fromLTRB(28, 20, 16, 8),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(28, 20, 16, 8),
                       child: Text(
-                        'SMART FEATURES',
-                        style: TextStyle(
+                        _tr('SMART FEATURES'),
+                        style: const TextStyle(
                           color: Color(0xFF9AABC5),
                           fontSize: 10,
                           letterSpacing: 1.1,
@@ -505,6 +891,10 @@ class _StudentDashboardState extends State<StudentDashboard> {
                     _sidebarItem(
                       Icons.auto_awesome_rounded,
                       'Course Recommender',
+                    ),
+                    _sidebarItem(
+                      Icons.analytics_outlined,
+                      'Academic Analytics',
                     ),
                     _sidebarItem(Icons.smart_toy_outlined, 'AI Chatbot'),
 
@@ -523,19 +913,22 @@ class _StudentDashboardState extends State<StudentDashboard> {
                 child: InkWell(
                   borderRadius: BorderRadius.circular(12),
                   onTap: _logout,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
                     child: Row(
                       children: [
-                        Icon(
+                        const Icon(
                           Icons.logout_rounded,
                           color: Color(0xFFFFA4A4),
                           size: 21,
                         ),
-                        SizedBox(width: 14),
+                        const SizedBox(width: 14),
                         Text(
-                          'Log Out',
-                          style: TextStyle(
+                          _tr('Log Out'),
+                          style: const TextStyle(
                             color: Color(0xFFFFC1C1),
                             fontSize: 14,
                             fontWeight: FontWeight.w600,
@@ -569,7 +962,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            studentName.isEmpty ? 'Student' : studentName,
+                            studentName.isEmpty ? _tr('Student') : studentName,
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: const TextStyle(
@@ -579,7 +972,10 @@ class _StudentDashboardState extends State<StudentDashboard> {
                             ),
                           ),
                           Text(
-                            'ID: ${widget.studentId}',
+                            _b(
+                              'ID: ${widget.studentId}',
+                              'الرقم الجامعي: ${widget.studentId}',
+                            ),
                             style: const TextStyle(
                               color: Color(0xFFAAB9D0),
                               fontSize: 11,
@@ -621,7 +1017,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                 const SizedBox(width: 15),
                 Expanded(
                   child: Text(
-                    title,
+                    _tr(title),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     softWrap: false,
@@ -687,7 +1083,10 @@ class _StudentDashboardState extends State<StudentDashboard> {
               const SizedBox(height: 24),
               _buildAcademicHistorySection(),
               const SizedBox(height: 24),
-              _buildGraduationProgressSection(),
+              KeyedSubtree(
+                key: _graduationNotificationKey,
+                child: _buildGraduationProgressSection(),
+              ),
             ],
           ),
         ),
@@ -708,7 +1107,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Hello, $firstName 👋',
+                  _b('Hello, $firstName 👋', 'مرحبًا، ${_tr(firstName)} 👋'),
                   style: const TextStyle(
                     color: navy,
                     fontSize: 27,
@@ -717,7 +1116,10 @@ class _StudentDashboardState extends State<StudentDashboard> {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  'Your UniMate academic workspace · ${widget.studentId}',
+                  _b(
+                    'Your UniMate academic workspace · ${widget.studentId}',
+                    'مساحتك الأكاديمية في UniMate · ${widget.studentId}',
+                  ),
                   style: const TextStyle(
                     fontSize: 12,
                     color: Color(0xFF7D828C),
@@ -732,22 +1134,27 @@ class _StudentDashboardState extends State<StudentDashboard> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: const Color(0xFFE9E9EA)),
               ),
-              child: const Row(
+              child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(
+                  const Icon(
                     Icons.school_outlined,
                     size: 18,
                     color: Color(0xFF555A63),
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Text(
-                    'Student Portal',
-                    style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    _tr('Student Portal'),
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ],
               ),
             ),
+            _buildNotificationBell(),
+            _buildLanguageSwitch(),
           ],
         );
       },
@@ -803,10 +1210,10 @@ class _StudentDashboardState extends State<StudentDashboard> {
         const SizedBox(height: 26),
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'My Schedule',
-                style: TextStyle(
+                _tr('My Schedule'),
+                style: const TextStyle(
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                   color: navy,
@@ -816,7 +1223,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
             TextButton.icon(
               onPressed: () => selectPage('Smart Timetable'),
               icon: const Icon(Icons.open_in_new, size: 15),
-              label: const Text('Smart Timetable'),
+              label: Text(_tr('Smart Timetable')),
             ),
           ],
         ),
@@ -848,7 +1255,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
           Icon(icon, size: 23, color: navy),
           const Spacer(),
           Text(
-            title,
+            _tr(title),
             style: const TextStyle(
               fontSize: 10,
               fontWeight: FontWeight.w800,
@@ -858,7 +1265,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
           ),
           const SizedBox(height: 7),
           Text(
-            value,
+            _tr(value),
             style: const TextStyle(
               fontSize: 29,
               fontWeight: FontWeight.w900,
@@ -866,7 +1273,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
             ),
           ),
           Text(
-            subtitle,
+            _tr(subtitle),
             style: const TextStyle(fontSize: 10, color: Color(0xFF5F6672)),
           ),
         ],
@@ -875,127 +1282,11 @@ class _StudentDashboardState extends State<StudentDashboard> {
   }
 
   Widget _buildSchedulePlaceholder() {
-    const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-    return Container(
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: const Color(0xFFE9E9EA)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.calendar_month_outlined, color: navy, size: 19),
-              SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Weekly timetable',
-                  style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
-                ),
-              ),
-              Text(
-                'Awaiting integration',
-                style: TextStyle(fontSize: 10, color: Color(0xFF777D87)),
-              ),
-            ],
-          ),
-          const SizedBox(height: 18),
-          SizedBox(
-            height: 285,
-            child: Row(
-              children: [
-                SizedBox(
-                  width: 40,
-                  child: Column(
-                    children: [
-                      const SizedBox(height: 35),
-                      for (final hour in ['8 AM', '10 AM', '12 PM', '2 PM'])
-                        Expanded(
-                          child: Align(
-                            alignment: Alignment.topLeft,
-                            child: Text(
-                              hour,
-                              style: const TextStyle(
-                                fontSize: 9,
-                                color: Color(0xFF8D9199),
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: Row(
-                    children: [
-                      for (var i = 0; i < days.length; i++)
-                        Expanded(
-                          child: Column(
-                            children: [
-                              Container(
-                                height: 34,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: i == 4
-                                      ? const Color(0xFF202124)
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(7),
-                                ),
-                                child: Text(
-                                  days[i],
-                                  style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w600,
-                                    color: i == 4 ? Colors.white : navy,
-                                  ),
-                                ),
-                              ),
-                              Expanded(
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    border: Border(
-                                      left: BorderSide(
-                                        color: const Color(0xFFEDEEF0),
-                                        width: i == 0 ? 0 : 1,
-                                      ),
-                                    ),
-                                  ),
-                                  child: Column(
-                                    children: [
-                                      for (var j = 0; j < 4; j++)
-                                        Expanded(
-                                          child: Container(
-                                            decoration: const BoxDecoration(
-                                              border: Border(
-                                                bottom: BorderSide(
-                                                  color: Color(0xFFF0F1F3),
-                                                ),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 10),
-          const Text(
-            'Class times will appear when the Smart Timetable is connected. No schedule has been assumed.',
-            style: TextStyle(fontSize: 11, color: Color(0xFF777D87)),
-          ),
-        ],
+    return Directionality(
+      textDirection: TextDirection.ltr,
+      child: DashboardTimetable(
+        studentId: widget.studentId,
+        accessToken: widget.accessToken,
       ),
     );
   }
@@ -1006,10 +1297,10 @@ class _StudentDashboardState extends State<StudentDashboard> {
       children: [
         Row(
           children: [
-            const Expanded(
+            Expanded(
               child: Text(
-                'My Courses',
-                style: TextStyle(
+                _tr('My Courses'),
+                style: const TextStyle(
                   fontSize: 19,
                   fontWeight: FontWeight.w800,
                   color: navy,
@@ -1017,7 +1308,10 @@ class _StudentDashboardState extends State<StudentDashboard> {
               ),
             ),
             Text(
-              '${enrolledCourseList.length} enrolled',
+              _b(
+                '${enrolledCourseList.length} enrolled',
+                '${enrolledCourseList.length} مسجل',
+              ),
               style: const TextStyle(fontSize: 11, color: Color(0xFF777D87)),
             ),
           ],
@@ -1028,17 +1322,17 @@ class _StudentDashboardState extends State<StudentDashboard> {
         else if (coursesError != null)
           TextButton(
             onPressed: loadEnrolledCourses,
-            child: const Text('Retry loading courses'),
+            child: Text(_tr('Retry loading courses')),
           )
         else if (enrolledCourseList.isEmpty)
-          const Text('No enrolled courses available')
+          Text(_tr('No enrolled courses available'))
         else
           for (var i = 0; i < enrolledCourseList.length; i++)
             _compactCourse(enrolledCourseList[i], i),
         const SizedBox(height: 22),
-        const Text(
-          'Smart Features',
-          style: TextStyle(
+        Text(
+          _tr('Smart Features'),
+          style: const TextStyle(
             fontSize: 19,
             fontWeight: FontWeight.w800,
             color: navy,
@@ -1056,6 +1350,11 @@ class _StudentDashboardState extends State<StudentDashboard> {
           const Color(0xFFE9E5FA),
         ),
         _featureShortcut(
+          'Academic Analytics',
+          Icons.analytics_outlined,
+          const Color(0xFFE4F0E8),
+        ),
+        _featureShortcut(
           'AI Chatbot',
           Icons.chat_bubble_outline,
           const Color(0xFFE3F0F7),
@@ -1071,7 +1370,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
       Color(0xFFE9F2E5),
       Color(0xFFF9EADF),
     ];
-    final name = (course['course_name'] ?? 'Unnamed course').toString();
+    final name = (course['course_name'] ?? _tr('Unnamed course')).toString();
     final code = (course['course_id'] ?? '').toString();
     final credits = (course['credit_hours'] ?? 0).toString();
     return Container(
@@ -1111,7 +1410,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                 ),
                 const SizedBox(height: 5),
                 Text(
-                  '$code · $credits CH',
+                  _b('$code · $credits CH', '$code · $credits ساعة'),
                   style: const TextStyle(
                     fontSize: 10,
                     color: Color(0xFF7C8189),
@@ -1126,6 +1425,12 @@ class _StudentDashboardState extends State<StudentDashboard> {
   }
 
   Widget _featureShortcut(String title, IconData icon, Color color) {
+    final bool isReady =
+        title == 'Course Recommender' ||
+        title == 'Smart Timetable' ||
+        title == 'Academic Analytics' ||
+        title == 'AI Chatbot';
+
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
       child: Material(
@@ -1154,7 +1459,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    title,
+                    _tr(title),
                     style: const TextStyle(
                       fontSize: 12,
                       fontWeight: FontWeight.w700,
@@ -1162,10 +1467,10 @@ class _StudentDashboardState extends State<StudentDashboard> {
                   ),
                 ),
                 Text(
-                  title == 'Course Recommender' ? 'Ready' : 'Soon',
+                  _tr(isReady ? 'Ready' : 'Soon'),
                   style: TextStyle(
                     fontSize: 10,
-                    color: title == 'Course Recommender'
+                    color: isReady
                         ? const Color(0xFF378568)
                         : const Color(0xFF888D95),
                   ),
@@ -1179,7 +1484,6 @@ class _StudentDashboardState extends State<StudentDashboard> {
       ),
     );
   }
-
   // ==========================================
   // TOP BAR
   // ==========================================
@@ -1187,22 +1491,22 @@ class _StudentDashboardState extends State<StudentDashboard> {
   Widget _buildTopBar() {
     return Row(
       children: [
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                'Student Dashboard',
-                style: TextStyle(
+                _tr('Student Dashboard'),
+                style: const TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.bold,
                   color: navy,
                 ),
               ),
-              SizedBox(height: 5),
+              const SizedBox(height: 5),
               Text(
-                'Your academic journey at a glance',
-                style: TextStyle(color: Colors.grey, fontSize: 13),
+                _tr('Your academic journey at a glance'),
+                style: const TextStyle(color: Colors.grey, fontSize: 13),
               ),
             ],
           ),
@@ -1221,7 +1525,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                studentName.isEmpty ? 'Student' : studentName,
+                studentName.isEmpty ? _tr('Student') : studentName,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
@@ -1253,10 +1557,13 @@ class _StudentDashboardState extends State<StudentDashboard> {
           children: [
             Text(
               isLoading
-                  ? 'Loading student...'
+                  ? _tr('Loading student...')
                   : errorMessage != null
-                  ? errorMessage!
-                  : 'Hello, $firstName! 👋',
+                  ? _tr(errorMessage!)
+                  : _b(
+                      'Hello, $firstName! 👋',
+                      'مرحبًا، ${_tr(firstName)}! 👋',
+                    ),
               style: const TextStyle(
                 color: navy,
                 fontSize: 30,
@@ -1264,9 +1571,9 @@ class _StudentDashboardState extends State<StudentDashboard> {
               ),
             ),
             const SizedBox(height: 6),
-            const Text(
-              'Keep up the great work! Your future looks bright.',
-              style: TextStyle(fontSize: 15, color: Color(0xFF8490A4)),
+            Text(
+              _tr('Keep up the great work! Your future looks bright.'),
+              style: const TextStyle(fontSize: 15, color: Color(0xFF8490A4)),
             ),
           ],
         );
@@ -1278,7 +1585,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: const Color(0xFFE4EAF3)),
           ),
-          child: const Text('Academic overview'),
+          child: Text(_tr('Academic overview')),
         );
 
         if (constraints.maxWidth < 650) {
@@ -1313,14 +1620,14 @@ class _StudentDashboardState extends State<StudentDashboard> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Row(
+          Row(
             children: [
-              Icon(Icons.bar_chart_rounded, color: blue, size: 26),
-              SizedBox(width: 10),
+              const Icon(Icons.bar_chart_rounded, color: blue, size: 26),
+              const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Academic Summary',
-                  style: TextStyle(
+                  _tr('Academic Summary'),
+                  style: const TextStyle(
                     fontSize: 19,
                     fontWeight: FontWeight.bold,
                     color: navy,
@@ -1340,10 +1647,13 @@ class _StudentDashboardState extends State<StudentDashboard> {
           else if (academicError != null)
             Column(
               children: [
-                Text(academicError!, style: const TextStyle(color: Colors.red)),
+                Text(
+                  _tr(academicError!),
+                  style: const TextStyle(color: Colors.red),
+                ),
                 TextButton(
                   onPressed: loadAcademicSummary,
-                  child: const Text('Retry'),
+                  child: Text(_tr('Retry')),
                 ),
               ],
             )
@@ -1363,24 +1673,24 @@ class _StudentDashboardState extends State<StudentDashboard> {
                           mainAxisAlignment: MainAxisAlignment.end,
                           children: [
                             Text(
-                              gpa?.toStringAsFixed(2) ?? 'N/A',
+                              gpa?.toStringAsFixed(2) ?? _tr('N/A'),
                               style: const TextStyle(
                                 fontSize: 44,
                                 fontWeight: FontWeight.bold,
                                 color: navy,
                               ),
                             ),
-                            const Text(
-                              'Unverified GPA Estimate / 4.00',
-                              style: TextStyle(
+                            Text(
+                              _tr('Unverified GPA Estimate / 4.00'),
+                              style: const TextStyle(
                                 color: Colors.grey,
                                 fontSize: 14,
                               ),
                             ),
                             const SizedBox(height: 8),
-                            const Text(
-                              'Not an official finalized GPA',
-                              style: TextStyle(
+                            Text(
+                              _tr('Not an official finalized GPA'),
+                              style: const TextStyle(
                                 color: Color(0xFF6B7B80),
                                 fontSize: 12,
                               ),
@@ -1447,12 +1757,12 @@ class _StudentDashboardState extends State<StudentDashboard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          label,
+          _tr(label),
           style: const TextStyle(color: Color(0xFF6B7B80), fontSize: 12),
         ),
         const SizedBox(height: 4),
         Text(
-          value,
+          _tr(value),
           style: const TextStyle(
             color: navy,
             fontWeight: FontWeight.bold,
@@ -1471,18 +1781,18 @@ class _StudentDashboardState extends State<StudentDashboard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Academic Tools & Smart Features',
-          style: TextStyle(
+        Text(
+          _tr('Academic Tools & Smart Features'),
+          style: const TextStyle(
             fontSize: 21,
             fontWeight: FontWeight.bold,
             color: navy,
           ),
         ),
         const SizedBox(height: 6),
-        const Text(
-          'Access your academic tools and upcoming team integrations.',
-          style: TextStyle(fontSize: 13, color: Color(0xFF66758C)),
+        Text(
+          _tr('Access your academic tools and upcoming team integrations.'),
+          style: const TextStyle(fontSize: 13, color: Color(0xFF66758C)),
         ),
         const SizedBox(height: 16),
         LayoutBuilder(
@@ -1499,6 +1809,13 @@ class _StudentDashboardState extends State<StudentDashboard> {
               spacing: gap,
               runSpacing: gap,
               children: [
+                _quickCard(
+                  width: cardWidth,
+                  title: 'My Results',
+                  subtitle: 'View your academic grade records',
+                  icon: Icons.assignment_outlined,
+                  color: const Color(0xFF2563EB),
+                ),
                 _quickCard(
                   width: cardWidth,
                   title: 'GPA Simulator',
@@ -1592,9 +1909,9 @@ class _StudentDashboardState extends State<StudentDashboard> {
                           color: const Color(0xFFF0F3F9),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: const Text(
-                          'Coming soon',
-                          style: TextStyle(
+                        child: Text(
+                          _tr('Coming soon'),
+                          style: const TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w600,
                             color: Color(0xFF66758C),
@@ -1611,7 +1928,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                 ),
                 const SizedBox(height: 20),
                 Text(
-                  title,
+                  _tr(title),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
@@ -1620,7 +1937,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  subtitle,
+                  _tr(subtitle),
                   style: const TextStyle(
                     fontSize: 12,
                     height: 1.4,
@@ -1643,9 +1960,9 @@ class _StudentDashboardState extends State<StudentDashboard> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'My Courses',
-          style: TextStyle(
+        Text(
+          _tr('My Courses'),
+          style: const TextStyle(
             fontSize: 21,
             fontWeight: FontWeight.bold,
             color: navy,
@@ -1669,20 +1986,23 @@ class _StudentDashboardState extends State<StudentDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      coursesError!,
+                      _tr(coursesError!),
                       style: const TextStyle(color: Colors.red),
                     ),
                     TextButton(
                       onPressed: loadEnrolledCourses,
-                      child: const Text('Retry'),
+                      child: Text(_tr('Retry')),
                     ),
                   ],
                 )
               else if (enrolledCourseList.isEmpty)
-                const Text('No enrolled courses found.')
+                Text(_tr('No enrolled courses found.'))
               else ...[
                 Text(
-                  '${enrolledCourseList.length} enrolled courses',
+                  _b(
+                    '${enrolledCourseList.length} enrolled courses',
+                    '${enrolledCourseList.length} مقررات مسجلة',
+                  ),
                   style: const TextStyle(
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
@@ -1728,7 +2048,10 @@ class _StudentDashboardState extends State<StudentDashboard> {
                                 ),
                                 const SizedBox(height: 5),
                                 Text(
-                                  'Course Code: $courseId',
+                                  _b(
+                                    'Course Code: $courseId',
+                                    'رمز المقرر: $courseId',
+                                  ),
                                   style: const TextStyle(
                                     color: Colors.grey,
                                     fontSize: 12,
@@ -1741,7 +2064,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                           const SizedBox(width: 8),
 
                           Text(
-                            '$creditHours CH',
+                            _b('$creditHours CH', '$creditHours ساعة'),
                             style: const TextStyle(
                               color: blue,
                               fontWeight: FontWeight.bold,
@@ -1776,18 +2099,21 @@ class _StudentDashboardState extends State<StudentDashboard> {
   Widget _buildAcademicHistorySection() {
     final grouped = <String, List<Map<String, dynamic>>>{};
     for (final course in academicHistory) {
-      final year = (course['academic_year'] ?? 'Unknown year').toString();
-      final semester = (course['semester'] ?? 'Unknown').toString();
-      final heading = '$year - Semester $semester';
+      final year = (course['academic_year'] ?? _tr('Unknown year')).toString();
+      final semester = (course['semester'] ?? _tr('Unknown')).toString();
+      final heading = _b(
+        '$year - Semester $semester',
+        '$year - الفصل الدراسي $semester',
+      );
       grouped.putIfAbsent(heading, () => []).add(course);
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Academic History',
-          style: TextStyle(
+        Text(
+          _tr('Academic History'),
+          style: const TextStyle(
             fontSize: 21,
             fontWeight: FontWeight.bold,
             color: navy,
@@ -1810,32 +2136,35 @@ class _StudentDashboardState extends State<StudentDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      historyError!,
+                      _tr(historyError!),
                       style: const TextStyle(color: Colors.red),
                     ),
                     TextButton(
                       onPressed: loadAcademicHistory,
-                      child: const Text('Retry'),
+                      child: Text(_tr('Retry')),
                     ),
                   ],
                 )
               else if (academicHistory.isEmpty)
-                const Text('No academic records available.')
+                Text(_tr('No academic records available.'))
               else ...[
-                const Row(
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.info_outline,
                       color: Color(0xFF9A6700),
                       size: 19,
                     ),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        'Recorded scores are unverified, not official final grades. '
-                        'Enrolled courses are not counted as completed.',
-                        style: TextStyle(
+                        _b(
+                          'Recorded scores are unverified, not official final grades. '
+                              'Enrolled courses are not counted as completed.',
+                          'الدرجات المسجلة غير مؤكدة وليست درجات نهائية رسمية. لا تُحسب المقررات المسجلة ضمن المقررات المجتازة.',
+                        ),
+                        style: const TextStyle(
                           color: Color(0xFF9A6700),
                           fontSize: 13,
                         ),
@@ -1872,10 +2201,11 @@ class _StudentDashboardState extends State<StudentDashboard> {
         ? Map<String, dynamic>.from(rawGrades)
         : <String, dynamic>{};
     final score = grades['recorded_total_score'];
-    final status = (course['status'] ?? 'Unknown').toString();
-    final courseName = (course['course_name'] ?? 'Unnamed course').toString();
-    final courseId = (course['course_id'] ?? 'N/A').toString();
-    final credits = (course['credit_hours'] ?? 'N/A').toString();
+    final status = (course['status'] ?? _tr('Unknown')).toString();
+    final courseName = (course['course_name'] ?? _tr('Unnamed course'))
+        .toString();
+    final courseId = (course['course_id'] ?? _tr('N/A')).toString();
+    final credits = (course['credit_hours'] ?? _tr('N/A')).toString();
 
     final details = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1890,19 +2220,21 @@ class _StudentDashboardState extends State<StudentDashboard> {
         ),
         const SizedBox(height: 5),
         Text(
-          '$courseId • $credits CH',
+          _b('$courseId • $credits CH', '$courseId • $credits ساعة'),
           style: const TextStyle(color: Colors.grey, fontSize: 12),
         ),
         const SizedBox(height: 5),
         Text(
-          'Status: $status',
+          _b('Status: $status', 'الحالة: ${_tr(status)}'),
           style: const TextStyle(color: Color(0xFF66758C), fontSize: 12),
         ),
       ],
     );
 
     final scoreLabel = Text(
-      score == null ? 'No recorded score' : 'Unverified score: $score',
+      score == null
+          ? _tr('No recorded score')
+          : _b('Unverified score: $score', 'درجة غير مؤكدة: $score'),
       style: const TextStyle(
         color: Color(0xFF9A6700),
         fontWeight: FontWeight.w600,
@@ -1943,29 +2275,31 @@ class _StudentDashboardState extends State<StudentDashboard> {
   // GRADUATION PROGRESS SECTION
   // ==========================================
 
+  final GlobalKey _graduationNotificationKey = GlobalKey();
+
   Widget _buildGraduationProgressSection() {
     final data = graduationProgress;
 
     String creditLabel(dynamic value) {
-      if (value == null) return 'Not available';
+      if (value == null) return _tr('Not available');
 
       if (value is num) {
         final formatted = value.toDouble() == value.toInt()
             ? value.toInt().toString()
             : value.toString();
 
-        return '$formatted CH';
+        return _b('$formatted CH', '$formatted ساعة');
       }
 
-      return 'Not available';
+      return _tr('Not available');
     }
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Text(
-          'Graduation Progress',
-          style: TextStyle(
+        Text(
+          _tr('Graduation Progress'),
+          style: const TextStyle(
             fontSize: 21,
             fontWeight: FontWeight.bold,
             color: navy,
@@ -1988,26 +2322,26 @@ class _StudentDashboardState extends State<StudentDashboard> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      graduationError!,
+                      _tr(graduationError!),
                       style: const TextStyle(color: Colors.red),
                     ),
                     TextButton(
                       onPressed: loadGraduationProgress,
-                      child: const Text('Retry'),
+                      child: Text(_tr('Retry')),
                     ),
                   ],
                 )
               else if (data == null)
-                const Text('Graduation information is unavailable.')
+                Text(_tr('Graduation information is unavailable.'))
               else ...[
-                const Row(
+                Row(
                   children: [
-                    Icon(Icons.school_rounded, color: blue, size: 25),
-                    SizedBox(width: 10),
+                    const Icon(Icons.school_rounded, color: blue, size: 25),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Curriculum Requirements',
-                        style: TextStyle(
+                        _tr('Curriculum Requirements'),
+                        style: const TextStyle(
                           fontSize: 18,
                           fontWeight: FontWeight.bold,
                           color: navy,
@@ -2018,7 +2352,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                 ),
                 const SizedBox(height: 18),
                 Text(
-                  (data['program'] ?? 'Unknown program').toString(),
+                  (data['program'] ?? _tr('Unknown program')).toString(),
                   style: const TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.w600,
@@ -2044,7 +2378,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                       (
                         'Graduation percentage',
                         data['graduation_percentage'] == null
-                            ? 'Pending verification'
+                            ? _tr('Pending verification')
                             : '${data['graduation_percentage']}%',
                       ),
                     ];
@@ -2073,7 +2407,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    item.$1,
+                                    _tr(item.$1),
                                     style: const TextStyle(
                                       color: Color(0xFF66758C),
                                       fontSize: 12,
@@ -2081,7 +2415,7 @@ class _StudentDashboardState extends State<StudentDashboard> {
                                   ),
                                   const SizedBox(height: 8),
                                   Text(
-                                    item.$2,
+                                    _tr(item.$2),
                                     style: const TextStyle(
                                       color: navy,
                                       fontSize: 18,
@@ -2097,22 +2431,25 @@ class _StudentDashboardState extends State<StudentDashboard> {
                   },
                 ),
                 const SizedBox(height: 20),
-                const Row(
+                Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Icon(
+                    const Icon(
                       Icons.info_outline_rounded,
                       color: Color(0xFF9A6700),
                       size: 20,
                     ),
-                    SizedBox(width: 10),
+                    const SizedBox(width: 10),
                     Expanded(
                       child: Text(
-                        'Graduation completion is pending verification. '
-                        'Enrolled courses are not completed courses. '
-                        'The total graduation requirement and required '
-                        'elective credits have not yet been confirmed.',
-                        style: TextStyle(
+                        _b(
+                          'Graduation completion is pending verification. '
+                              'Enrolled courses are not completed courses. '
+                              'The total graduation requirement and required '
+                              'elective credits have not yet been confirmed.',
+                          'إتمام متطلبات التخرج قيد التحقق. المقررات المسجلة ليست مقررات مجتازة. لم يتم تأكيد إجمالي متطلبات التخرج والساعات الاختيارية المطلوبة بعد.',
+                        ),
+                        style: const TextStyle(
                           color: Color(0xFF9A6700),
                           fontSize: 13,
                           height: 1.5,

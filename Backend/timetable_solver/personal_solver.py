@@ -12,7 +12,7 @@ from database import (
     get_student_preferred_study_period,
     gpa_credit_cap,
 )
-from recommender import SISCourseRecommender
+from recommendations.recommender import SISCourseRecommender
 from schemas import (
     OptimizationBadge,
     PreferenceProfile,

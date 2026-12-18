@@ -1,4 +1,4 @@
-from recommender import SISCourseRecommender
+from recommendations.recommender import SISCourseRecommender
 from fastapi import FastAPI, HTTPException, Depends
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
@@ -15,6 +15,14 @@ from database import engine, test_connection
 
 
 app = FastAPI(title="UniMate API")
+
+from announcements.routes import router as announcements_router
+app.include_router(announcements_router)
+from announcements.interaction_routes import router as announcement_interactions_router
+app.include_router(announcement_interactions_router)
+
+from academic_journey.routes import router as academic_journey_router
+app.include_router(academic_journey_router)
 
 
 # ==========================================
@@ -1293,3 +1301,55 @@ def get_course_recommendations(
             status_code=503,
             detail="Unable to generate course recommendations"
         )
+
+
+# ============================================================
+# SMART TIMETABLE FEATURE
+# ============================================================
+
+from smart_timetable.routes import router as smart_timetable_router
+
+app.include_router(smart_timetable_router)
+
+
+# ============================================================
+# ACADEMIC ANALYTICS FEATURE
+# ============================================================
+
+from academic_analytics.analytics_routes import router as analytics_router
+
+app.include_router(analytics_router)
+
+
+# ==========================================
+# AUTHENTICATED AI CHATBOT
+# ==========================================
+from chatbot_integration.chatbot_routes import router as chatbot_router
+
+app.include_router(chatbot_router)
+
+# ==========================================
+# STUDENT RESULTS API
+# ==========================================
+
+from results.student_results_routes import router as student_results_router
+
+app.include_router(student_results_router)
+
+# ==========================================
+# STUDENT NOTIFICATION CENTER
+# ==========================================
+
+from notifications.student_notifications_routes import router as student_notifications_router
+
+app.include_router(student_notifications_router)
+
+
+# UniMate incremental lecture upload
+from lecture_routes import router as instructor_lecture_router
+app.include_router(instructor_lecture_router)
+
+
+# UniMate read-only student materials
+from materials_routes import router as student_materials_router
+app.include_router(student_materials_router)

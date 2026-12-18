@@ -1,6 +1,6 @@
 from sqlalchemy import text
 from database import engine
-from recommender import SISCourseRecommender
+from recommendations.recommender import SISCourseRecommender
 
 
 CASES = [

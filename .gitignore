@@ -66,3 +66,26 @@ android/local.properties
 
 # Local pre-refactor snapshot
 UniMate_before_refactoring_20261124_174405/
+
+
+# Additional virtual environments
+.venv_*/
+
+# Local backups
+*_backup_*/
+*.bak
+*.before_*
+UniMate_before_refactoring_*/
+
+# Database backups
+*.dump
+*.backup
+*_backup.sql
+*_dump.sql
+unimate_db
+
+# Local AI storage
+chroma_db/
+chromadb_data/
+*.gguf
+*.safetensors/

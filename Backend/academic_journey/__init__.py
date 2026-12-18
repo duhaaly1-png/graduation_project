@@ -1,0 +1,1 @@
+"""Academic Journey Planner package."""
