@@ -89,3 +89,20 @@ chroma_db/
 chromadb_data/
 *.gguf
 *.safetensors/
+
+
+# UniMate AI private and generated files
+/Backend/.env
+/AI_Backend/.env
+/AI_Backend/.env.*
+!/AI_Backend/.env.example
+/AI_Backend/knowledge_base/
+/AI_Backend/data/
+/AI_Backend/.venv/
+/AI_Backend/venv/
+/AI_Backend/venv312/
+/AI_Backend/**/__pycache__/
+/AI_Backend/**/*.pyc
+/AI_Backend/**/*.key
+/AI_Backend/**/*.bak
+/AI_Backend/**/*.original

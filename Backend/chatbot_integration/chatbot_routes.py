@@ -16,6 +16,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 
+from ai_config import AI_SERVICE_URL, AI_SERVICE_KEY_FILE
 from auth import get_current_user
 from database import engine
 from chatbot_integration.chatbot_context import ChatbotContextProvider
@@ -33,11 +34,7 @@ provider = ChatbotContextProvider()
 analytics_engine = SISAcademicAnalytics()
 recommender_engine = SISCourseRecommender()
 
-AI_SERVICE_URL = "http://127.0.0.1:8002"
-
-KEY_FILE = Path(
-    r"D:\UniMate_AI\internal_service.key"
-)
+KEY_FILE = AI_SERVICE_KEY_FILE
 
 LECTURE_COURSES = {"00204N"}
 

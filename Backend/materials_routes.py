@@ -5,13 +5,14 @@ from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 from fastapi import APIRouter, Depends, HTTPException, Response
+from ai_config import AI_SERVICE_URL, AI_SERVICE_KEY_FILE
 from auth import get_current_user
 from announcements.routes import run
 from announcements import service as s
 
 router = APIRouter(prefix='/students/me/materials',tags=['Course Materials'])
-KEY = Path(r'D:\UniMate_AI\internal_service.key')
-BASE = 'http://127.0.0.1:8002/internal/materials'
+KEY = AI_SERVICE_KEY_FILE
+BASE = AI_SERVICE_URL + '/internal/materials'
 MAX_BYTES = 25*1024*1024
 CODE = re.compile(r'[A-Za-z0-9_-]{1,40}')
 DIGEST = re.compile(r'[a-f0-9]{64}')

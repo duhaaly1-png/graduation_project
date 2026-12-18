@@ -7,14 +7,15 @@ from pathlib import Path
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from starlette.concurrency import run_in_threadpool
+from ai_config import AI_SERVICE_URL, AI_SERVICE_KEY_FILE
 from auth import get_current_user
 from announcements.routes import run
 from announcements import service as s
 
 router = APIRouter(prefix='/instructors/me/lectures', tags=['Instructor Lectures'])
 MAX_BYTES = 25 * 1024 * 1024
-KEY_FILE = Path(r'D:\UniMate_AI\internal_service.key')
-URL = 'http://127.0.0.1:8002/internal/instructor/lecture'
+KEY_FILE = AI_SERVICE_KEY_FILE
+URL = AI_SERVICE_URL + '/internal/instructor/lecture'
 
 
 @router.get('/assignments')
