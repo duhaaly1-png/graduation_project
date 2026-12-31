@@ -14,11 +14,11 @@ from .config import (
 class RAGRetriever:
     def __init__(self):
         self.client = chromadb.PersistentClient(path=str(CHROMA_DIR))
-        self.collection = self.client.get_collection(
+        self.collection = self.client.get_or_create_collection(
             name=COLLECTION_NAME,
             embedding_function=None,
         )
-        self.encoder = SentenceTransformer(EMBEDDING_MODEL, device="cpu")
+        self.encoder = None
 
     @staticmethod
     def _normalize_code(value):
@@ -80,6 +80,8 @@ class RAGRetriever:
      if self.collection.count() == 0:
          return []
 
+     if self.encoder is None:
+         self.encoder = SentenceTransformer(EMBEDDING_MODEL, device="cpu")
      expanded_query = self._expand_lecture_query(query)
      query_embedding = self.encoder.encode(expanded_query).tolist()
 

@@ -1,64 +1,80 @@
-﻿# UniMate AI Backend
+# UniMate AI Backend
 
-Independent AI service integrated with the UniMate platform.
+The chatbot uses two local FastAPI services, Ollama, PostgreSQL, and the Flutter client:
 
-## Architecture
+- Main UniMate API: `http://127.0.0.1:8001` (authentication, student data, chatbot routes)
+- AI service: `http://127.0.0.1:8002` (chat, RAG, lecture ingestion)
+- Ollama: `http://127.0.0.1:11434`
 
-- Main FastAPI backend: port 8001
-- AI FastAPI backend: port 8002
-- Ollama: port 11434
-- PostgreSQL: port 5432
+## Prerequisites
 
-## AI Features
+- Python 3.12 is the runtime used for the AI service.
+- PostgreSQL with the UniMate schema and a student account. The repository does not bootstrap the full database schema or ship student records.
+- Ollama installed and running. Pull the model with `ollama pull qwen2.5:3b-instruct`.
+- Flutter SDK for the mobile/web client.
 
-- Retrieval-Augmented Generation (RAG)
-- Course-specific lecture retrieval
-- Multilingual sentence embeddings
-- Qwen 2.5 3B Instruct
-- English and Arabic academic answers
-- Lecture source references
-- Instructor lecture ingestion
-- Student course materials
-- Internal service authentication
+## Configure the two services
 
-## Environment
+From the repository root, create local environment files:
 
-Python 3.12 is the verified AI runtime.
+```powershell
+Copy-Item Backend/.env.example Backend/.env
+Copy-Item AI_Backend/.env.example AI_Backend/.env
+```
 
-requirements.txt records the working Machine A dependencies,
-including CPU PyTorch. Fresh installation on another machine
-must be verified separately.
+Set the PostgreSQL values and a unique `JWT_SECRET_KEY` in `Backend/.env`. The defaults route the services through ports 8001 and 8002.
 
-## Configuration
+Create one shared service key under `AI_Backend`. Keep this file private and do not commit it:
 
-Copy .env.example to .env and configure local storage paths.
+```powershell
+Set-Location AI_Backend
+python -c "import secrets; from pathlib import Path; Path('internal_service.key').write_text(secrets.token_urlsafe(32), encoding='utf-8')"
+Set-Location ..
+```
 
-Both backends must use the same internal service key file.
-Configure UNIMATE_AI_KEY_FILE in Backend/.env as well.
+Both services read that same key. `.gitignore` excludes the key, local environment files, virtual environments, RAG index, and lecture files.
 
-AI_SERVICE_URL in Backend/.env defaults to
-http://127.0.0.1:8002.
+## Install and run
 
-The main backend manages PostgreSQL access.
+Install the main API requirements and start port 8001 in one terminal:
 
-## Run
+```powershell
+python -m venv Backend/.venv
+./Backend/.venv/Scripts/Activate.ps1
+python -m pip install -r Backend/requirements.txt
+Set-Location Backend
+python -m uvicorn main:app --reload --host 127.0.0.1 --port 8001
+```
 
-From AI_Backend, using the configured Python environment:
+Install the AI requirements and start port 8002 in a second terminal:
 
+```powershell
+python -m venv AI_Backend/.venv
+./AI_Backend/.venv/Scripts/Activate.ps1
+python -m pip install -r AI_Backend/requirements.txt
+Set-Location AI_Backend
 python -m uvicorn backend.ai_service:app --host 127.0.0.1 --port 8002
+```
 
-Ollama must already be running with the required model.
+Leave Ollama running in the background. In a third terminal, run the Flutter app from the repository root:
 
-## Storage
+```powershell
+flutter pub get
+flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8001
+```
 
-Model files, private credentials, uploaded lectures, ChromaDB
-indexes, caches and virtual environments are not committed.
+For Android Emulator, use `--dart-define=API_BASE_URL=http://10.0.2.2:8001`. For a physical device, use the host computer's LAN address and configure the main API to listen on that interface.
 
-Provision approved lecture data and its corresponding index
-separately on each machine.
+## Lecture-grounded answers
 
-## Known Improvements
+Private lecture PDFs and the generated ChromaDB index are not stored in Git. Put approved, text-readable PDFs in `AI_Backend/knowledge_base/<course folder>/`, then add that folder's exact course name and code to `COURSE_FOLDERS` in `AI_Backend/backend/rag/config.py`. From `AI_Backend`, build the local index:
 
-- Profile inference latency.
-- Improve completion length and bilingual answer quality.
-- Verify fresh installation and GPU behavior on Machine B.
+```powershell
+python -m backend.rag.ingest
+```
+
+The first index build downloads the multilingual embedding model. Without lecture files, the services and course chatbot can still start; lecture-grounded answers require each teammate to provision approved course material and build the index locally.
+
+## Storage and credentials
+
+Model files, private credentials, uploaded lectures, ChromaDB indexes, caches, and virtual environments are machine-local. Do not add `.env`, `internal_service.key`, student databases, downloaded models, or generated indexes to Git.

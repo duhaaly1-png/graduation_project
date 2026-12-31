@@ -6,7 +6,7 @@ class ApiService {
   // FastAPI backend URL
   static const String baseUrl = String.fromEnvironment(
     'API_BASE_URL',
-    defaultValue: 'http://127.0.0.1:8000',
+    defaultValue: 'http://127.0.0.1:8001',
   );
 
   // ==========================================
@@ -488,6 +488,70 @@ class ApiService {
     throw Exception(
       'Failed to load attendance: ${response.statusCode} ${response.body}',
     );
+  }
+
+  // AI chatbot endpoints use the authenticated main API on port 8001.
+  static Future<Map<String, dynamic>> getChatbotCourses(
+    String studentId,
+    String accessToken,
+  ) async {
+    final encodedId = Uri.encodeComponent(studentId);
+    final response = await http.get(
+      Uri.parse('$baseUrl/students/$encodedId/chatbot/courses'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Accept': 'application/json',
+      },
+    ).timeout(const Duration(seconds: 20));
+    return _decodeChatbotResponse(response);
+  }
+
+  static Future<Map<String, dynamic>> sendOriginalChatbotMessage(
+    String studentId,
+    String accessToken, {
+    required String prompt,
+    String? courseCode,
+  }) async {
+    final encodedId = Uri.encodeComponent(studentId);
+    final payload = <String, dynamic>{'prompt': prompt.trim()};
+    if (courseCode != null) payload['course_code'] = courseCode;
+
+    final response = await http.post(
+      Uri.parse('$baseUrl/students/$encodedId/chatbot/original'),
+      headers: {
+        'Authorization': 'Bearer $accessToken',
+        'Content-Type': 'application/json; charset=utf-8',
+        'Accept': 'application/json',
+      },
+      body: jsonEncode(payload),
+    ).timeout(const Duration(seconds: 450));
+    return _decodeChatbotResponse(response);
+  }
+
+  static Map<String, dynamic> _decodeChatbotResponse(http.Response response) {
+    Map<String, dynamic> data;
+    try {
+      final decoded = jsonDecode(utf8.decode(response.bodyBytes));
+      if (decoded is! Map) throw const FormatException('Invalid chatbot response');
+      data = Map<String, dynamic>.from(decoded);
+    } catch (_) {
+      throw Exception('The chatbot service returned an invalid response.');
+    }
+
+    if (response.statusCode == 200) return data;
+    if (response.statusCode == 401) {
+      throw Exception('Your session has expired. Please sign in again.');
+    }
+    if (response.statusCode == 403) {
+      throw Exception('You are not authorized to access this information.');
+    }
+    if (response.statusCode == 404 || response.statusCode == 422) {
+      throw Exception(data['detail']?.toString() ?? 'Check the selected course and question.');
+    }
+    if (response.statusCode == 502 || response.statusCode == 503) {
+      throw Exception('The AI service is busy or unavailable. Please try again.');
+    }
+    throw Exception('Unable to complete your request. Please try again.');
   }
 }
 

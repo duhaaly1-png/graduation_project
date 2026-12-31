@@ -27,6 +27,9 @@ app.add_middleware(
 
 app.include_router(attendance_router)
 
+from chatbot_integration.chatbot_routes import router as chatbot_router
+app.include_router(chatbot_router)
+
 # ==========================================
 # HOME
 # ==========================================

@@ -66,3 +66,11 @@ android/local.properties
 
 # Local pre-refactor snapshot
 UniMate_before_refactoring_20261124_174405/
+
+# Local AI runtime assets and internal service credentials
+/AI_Backend/.env
+/AI_Backend/internal_service.key
+/AI_Backend/knowledge_base/
+/AI_Backend/data/
+/AI_Backend/.venv/
+/AI_Backend/venv/

@@ -1,4 +1,5 @@
 import 'course_recommender.dart';
+import 'ai_chatbot.dart';
 
 import 'dart:math' as math;
 
@@ -281,7 +282,16 @@ class _StudentDashboardState extends State<StudentDashboard> {
           ),
         ),
       );
-    } else if (page == 'Smart Timetable' || page == 'AI Chatbot') {
+    } else if (page == 'AI Chatbot') {
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (_) => AIChatbot(
+            studentId: widget.studentId,
+            accessToken: widget.accessToken,
+          ),
+        ),
+      );
+    } else if (page == 'Smart Timetable') {
       _showIntegrationPlaceholder(page);
     }
   }
