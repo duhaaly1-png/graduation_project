@@ -1,0 +1,1 @@
+"""Academic Journey automated tests."""
